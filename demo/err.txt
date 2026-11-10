@@ -1,0 +1,32 @@
+gcc main.c ../microui/microui.c renderer.c -g -Wall -Wextra -I../SDL2-2.32.2/x86_64-w64-mingw32/include -I../microui -lSDL2main -lSDL2 -lopengl32  -o ../binaries/main.exe
+
+main.c: In function ‘text_width’:
+main.c:226:31: warning: unused parameter ‘font’ [-Wunused-parameter]
+  226 | static int text_width(mu_Font font, const char *text, int len) {
+      |                       ~~~~~~~~^~~~
+main.c: In function ‘text_height’:
+main.c:231:32: warning: unused parameter ‘font’ [-Wunused-parameter]
+  231 | static int text_height(mu_Font font) {
+      |                        ~~~~~~~~^~~~
+main.c: In function ‘main’:
+main.c:236:14: warning: unused parameter ‘argc’ [-Wunused-parameter]
+  236 | int main(int argc, char **argv) {
+      |          ~~~~^~~~
+main.c:236:27: warning: unused parameter ‘argv’ [-Wunused-parameter]
+  236 | int main(int argc, char **argv) {
+      |                    ~~~~~~~^~~~
+renderer.c: In function ‘push_quad’:
+renderer.c:111:3: warning: implicit declaration of function ‘memcpy’ [-Wimplicit-function-declaration]
+  111 |   memcpy(color_buf + color_idx +  0, &color, 4);
+      |   ^~~~~~
+renderer.c:6:1: note: include ‘<string.h>’ or provide a declaration of ‘memcpy’
+    5 | #include "atlas.inl"
+  +++ |+#include <string.h>
+    6 | 
+renderer.c:111:3: warning: incompatible implicit declaration of built-in function ‘memcpy’ [-Wbuiltin-declaration-mismatch]
+  111 |   memcpy(color_buf + color_idx +  0, &color, 4);
+      |   ^~~~~~
+renderer.c:111:3: note: include ‘<string.h>’ or provide a declaration of ‘memcpy’
+/usr/bin/ld: cannot find -lopengl32: No such file or directory
+collect2: error: ld returned 1 exit status
+make: *** [Makefile:31: compile] Error 1
