@@ -1,0 +1,265 @@
+In file included from main.c:5:
+./threads/pcap_thread.c:33:30: warning: ‘struct workers’ declared inside parameter list will not be visible outside of this definition or declaration
+   33 | void destroy_callback(struct workers* cb){
+      |                              ^~~~~~~
+./threads/pcap_thread.c: In function ‘destroy_callback’:
+./threads/pcap_thread.c:33:39: warning: unused parameter ‘cb’ [-Wunused-parameter]
+   33 | void destroy_callback(struct workers* cb){
+      |                       ~~~~~~~~~~~~~~~~^~
+./threads/pcap_thread.c: In function ‘find_id’:
+./threads/pcap_thread.c:59:16: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+   59 |         if(wid == target_id){
+      |                ^~
+./threads/pcap_thread.c: In function ‘push_to_worker_queue’:
+./threads/pcap_thread.c:79:9: warning: ‘return’ with no value, in function returning non-void [-Wreturn-type]
+   79 |         return;
+      |         ^~~~~~
+./threads/pcap_thread.c:76:6: note: declared here
+   76 | char push_to_worker_queue(struct worker *workers, int wid, int x) {
+      |      ^~~~~~~~~~~~~~~~~~~~
+./threads/pcap_thread.c: In function ‘remove_worker’:
+./threads/pcap_thread.c:88:9: warning: ‘return’ with no value, in function returning non-void [-Wreturn-type]
+   88 |         return;
+      |         ^~~~~~
+./threads/pcap_thread.c:82:6: note: declared here
+   82 | char remove_worker(
+      |      ^~~~~~~~~~~~~
+./threads/pcap_thread.c:89:17: warning: passing argument 1 of ‘kill_worker’ from incompatible pointer type [-Wincompatible-pointer-types]
+   89 |     kill_worker(&worker);
+      |                 ^~~~~~~
+      |                 |
+      |                 struct worker **
+In file included from ./threads/pcap_thread.c:19,
+                 from main.c:5:
+./threads/worker_thread.c:64:33: note: expected ‘struct worker *’ but argument is of type ‘struct worker **’
+   64 | void kill_worker(struct worker* worker){
+      |                  ~~~~~~~~~~~~~~~^~~~~~
+In file included from main.c:5:
+./threads/pcap_thread.c: In function ‘got_packet’:
+./threads/pcap_thread.c:99:30: warning: initialization of ‘struct worker *’ from incompatible pointer type ‘u_char *’ {aka ‘unsigned char *’} [-Wincompatible-pointer-types]
+   99 |     struct worker *cb_args = args;
+      |                              ^~~~
+./threads/pcap_thread.c:103:21: warning: initialization of ‘struct ip *’ from incompatible pointer type ‘const u_char *’ {aka ‘const unsigned char *’} [-Wincompatible-pointer-types]
+  103 |     struct ip *ip = packet + sizeof(struct ether_header);
+      |                     ^~~~~~
+./threads/pcap_thread.c:106:26: warning: initialization of ‘struct udphdr *’ from incompatible pointer type ‘u_char *’ {aka ‘unsigned char *’} [-Wincompatible-pointer-types]
+  106 |     struct udphdr *udp = (u_char *)ip + ip_header_len;
+      |                          ^
+./threads/pcap_thread.c:113:9: warning: unused variable ‘payload_len’ [-Wunused-variable]
+  113 |     int payload_len = ntohs(udp->uh_ulen) - udp_header_len;
+      |         ^~~~~~~~~~~
+./threads/pcap_thread.c:96:31: warning: unused parameter ‘header’ [-Wunused-parameter]
+   96 |     const struct pcap_pkthdr *header,
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~
+./threads/pcap_thread.c: In function ‘pcap_thread’:
+./threads/pcap_thread.c:147:20: warning: passing argument 1 of ‘start_callback’ from incompatible pointer type [-Wincompatible-pointer-types]
+  147 |     start_callback(&cb_args, MAXWORKERS);
+      |                    ^~~~~~~~
+      |                    |
+      |                    struct worker (*)[128]
+./threads/pcap_thread.c:30:36: note: expected ‘struct worker *’ but argument is of type ‘struct worker (*)[128]’
+   30 | void start_callback(struct worker *workers, int count){
+      |                     ~~~~~~~~~~~~~~~^~~~~~~
+./threads/pcap_thread.c:170:22: warning: passing argument 1 of ‘destroy_callback’ from incompatible pointer type [-Wincompatible-pointer-types]
+  170 |     destroy_callback(&cb_args);
+      |                      ^~~~~~~~
+      |                      |
+      |                      struct worker (*)[128]
+./threads/pcap_thread.c:33:39: note: expected ‘struct workers *’ but argument is of type ‘struct worker (*)[128]’
+   33 | void destroy_callback(struct workers* cb){
+      |                       ~~~~~~~~~~~~~~~~^~
+./threads/pcap_thread.c:136:25: warning: unused parameter ‘args’ [-Wunused-parameter]
+  136 | void *pcap_thread(void *args){
+      |                   ~~~~~~^~~~
+In file included from ./threads/pcap_thread.c:19,
+                 from main.c:5:
+./threads/worker_thread.c: In function ‘worker_loop’:
+./threads/worker_thread.c:134:1: warning: control reaches end of non-void function [-Wreturn-type]
+  134 | }
+      | ^
+In file included from main.c:5:
+./threads/pcap_thread.c: In function ‘pcap_thread’:
+./threads/pcap_thread.c:171:1: warning: control reaches end of non-void function [-Wreturn-type]
+  171 | }
+      | ^
+[worker -1] Got 24 from 0
+[worker -1] Pushed 24 to worker 0
+[worker -1] Got 14 from 1
+[worker -1] Pushed 14 to worker 1
+[worker 1] Started worker
+[worker -1] Got 85 from 2
+[worker 0] Started worker
+[worker -1] Pushed 85 to worker 2
+[worker -1] Got 68 from 3
+[worker 0] Waiting on queue 0x7f4ba92e2dd8
+[worker 0] Got 24
+[worker -1] Pushed 68 to worker 3
+[worker -1] Got 25 from 4
+[worker -1] Pushed 25 to worker 4
+[worker -1] Got 92 from 5
+[worker -1] Pushed 92 to worker 5
+[worker -1] Got 85 from 6
+[worker -1] Pushed 85 to worker 6
+[worker -1] Got 86 from 7
+[worker -1] Pushed 86 to worker 7
+[worker -1] Got 9 from 8
+[worker 6] Started worker
+[worker -1] Pushed 9 to worker 8
+[worker -1] Got 52 from 9
+[worker 2] Started worker
+[worker 2] Waiting on queue 0x7f4ba92e2ed8
+[worker 2] Got 85
+[worker 0] Echoed Result: 24
+[worker 0] dequeued val=24, sent 10 bytes
+[worker 0] Waiting on queue 0x7f4ba92e2dd8
+[worker 1] Waiting on queue 0x7f4ba92e2e58
+[worker 1] Got 14
+[worker 1] Echoed Result: 14
+[worker 1] dequeued val=14, sent 10 bytes
+[worker 1] Waiting on queue 0x7f4ba92e2e58
+[worker -1] Pushed 52 to worker 9
+[worker 3] Started worker
+[worker 3] Waiting on queue 0x7f4ba92e2f58
+[worker 3] Got 68
+[worker 3] Echoed Result: 68
+[worker 3] dequeued val=68, sent 10 bytes
+[worker 3] Waiting on queue 0x7f4ba92e2f58
+[worker 7] Started worker
+[worker 7] Waiting on queue 0x7f4ba92e3158
+[worker 7] Got 86
+[worker 9] Started worker
+[worker 9] Waiting on queue 0x7f4ba92e3258
+[worker 9] Got 52
+[worker 7] Echoed Result: 86
+[worker 7] dequeued val=86, sent 10 bytes
+[worker 7] Waiting on queue 0x7f4ba92e3158
+[worker 5] Started worker
+[worker 5] Waiting on queue 0x7f4ba92e3058
+[worker 5] Got 92
+[worker 5] Echoed Result: 92
+[worker 5] dequeued val=92, sent 10 bytes
+[worker 5] Waiting on queue 0x7f4ba92e3058
+[worker 4] Started worker
+[worker 4] Waiting on queue 0x7f4ba92e2fd8
+[worker 4] Got 25
+[worker 4] Echoed Result: 25
+[worker 4] dequeued val=25, sent 10 bytes
+[worker 4] Waiting on queue 0x7f4ba92e2fd8
+[worker 9] Echoed Result: 52
+[worker 9] dequeued val=52, sent 10 bytes
+[worker 9] Waiting on queue 0x7f4ba92e3258
+[worker 6] Waiting on queue 0x7f4ba92e30d8
+[worker 6] Got 85
+[worker 6] Echoed Result: 85
+[worker 6] dequeued val=85, sent 10 bytes
+[worker 6] Waiting on queue 0x7f4ba92e30d8
+[worker 2] Echoed Result: 85
+[worker 2] dequeued val=85, sent 10 bytes
+[worker 2] Waiting on queue 0x7f4ba92e2ed8
+[worker 8] Started worker
+[worker 8] Waiting on queue 0x7f4ba92e31d8
+[worker 8] Got 9
+[worker 8] Echoed Result: 9
+[worker 8] dequeued val=9, sent 9 bytes
+[worker 8] Waiting on queue 0x7f4ba92e31d8
+[worker 0] Found some error, killing thread
+[worker 1] Found some error, killing thread
+[worker 3] Found some error, killing thread
+[worker 7] Found some error, killing thread
+[worker 5] Found some error, killing thread
+[worker 9] Found some error, killing thread
+[worker 4] Found some error, killing thread
+[worker 8] Found some error, killing thread
+[worker 6] Found some error, killing thread
+[worker 2] Found some error, killing thread
+[worker -1] Got 2 from 0
+[worker -1] Pushed 2 to worker 0
+[worker 0] Started worker
+[worker 0] Waiting on queue 0x7f4ba92e2dd8
+[worker 0] Got 2
+[worker 0] Echoed Result: 2
+[worker 0] dequeued val=2, sent 9 bytes
+[worker 0] Waiting on queue 0x7f4ba92e2dd8
+[worker -1] Got 100 from 1
+[worker -1] Pushed 100 to worker 1
+[worker -1] Got 63 from 2
+[worker -1] Pushed 63 to worker 2
+[worker -1] Got 33 from 3
+[worker -1] Pushed 33 to worker 3
+[worker -1] Got 53 from 4
+[worker 1] Started worker
+[worker 1] Waiting on queue 0x7f4ba92e2e58
+[worker 1] Got 100
+[worker -1] Pushed 53 to worker 4
+[worker -1] Got 43 from 5
+[worker -1] Pushed 43 to worker 5
+[worker -1] Got 82 from 6
+[worker -1] Pushed 82 to worker 6
+[worker -1] Got 8 from 7
+[worker -1] Pushed 8 to worker 7
+[worker -1] Got 11 from 8
+[worker -1] Pushed 11 to worker 8
+[worker -1] Got 85 from 9
+[worker 1] Echoed Result: 100
+[worker 1] dequeued val=100, sent 11 bytes
+[worker 1] Waiting on queue 0x7f4ba92e2e58
+[worker -1] Pushed 85 to worker 9
+[worker 4] Started worker
+[worker 8] Started worker
+[worker 8] Waiting on queue 0x7f4ba92e31d8
+[worker 8] Got 11
+[worker 4] Waiting on queue 0x7f4ba92e2fd8
+[worker 4] Got 53
+[worker 8] Echoed Result: 11
+[worker 8] dequeued val=11, sent 10 bytes
+[worker 8] Waiting on queue 0x7f4ba92e31d8
+[worker 6] Started worker
+[worker 6] Waiting on queue 0x7f4ba92e30d8
+[worker 6] Got 82
+[worker 6] Echoed Result: 82
+[worker 6] dequeued val=82, sent 10 bytes
+[worker 6] Waiting on queue 0x7f4ba92e30d8
+[worker 7] Started worker
+[worker 7] Waiting on queue 0x7f4ba92e3158
+[worker 7] Got 8
+[worker 7] Echoed Result: 8
+[worker 7] dequeued val=8, sent 9 bytes
+[worker 7] Waiting on queue 0x7f4ba92e3158
+[worker 9] Started worker
+[worker 9] Waiting on queue 0x7f4ba92e3258
+[worker 9] Got 85
+[worker 9] Echoed Result: 85
+[worker 9] dequeued val=85, sent 10 bytes
+[worker 9] Waiting on queue 0x7f4ba92e3258
+[worker 5] Started worker
+[worker 5] Waiting on queue 0x7f4ba92e3058
+[worker 5] Got 43
+[worker 5] Echoed Result: 43
+[worker 5] dequeued val=43, sent 10 bytes
+[worker 5] Waiting on queue 0x7f4ba92e3058
+[worker 3] Started worker
+[worker 2] Started worker
+[worker 4] Echoed Result: 53
+[worker 4] dequeued val=53, sent 10 bytes
+[worker 4] Waiting on queue 0x7f4ba92e2fd8
+[worker 3] Waiting on queue 0x7f4ba92e2f58
+[worker 3] Got 33
+[worker 3] Echoed Result: 33
+[worker 3] dequeued val=33, sent 10 bytes
+[worker 3] Waiting on queue 0x7f4ba92e2f58
+[worker 2] Waiting on queue 0x7f4ba92e2ed8
+[worker 2] Got 63
+[worker 2] Echoed Result: 63
+[worker 2] dequeued val=63, sent 10 bytes
+[worker 2] Waiting on queue 0x7f4ba92e2ed8
+[worker 0] Found some error, killing thread
+[worker 1] Found some error, killing thread
+[worker 8] Found some error, killing thread
+[worker 6] Found some error, killing thread
+[worker 7] Found some error, killing thread
+[worker 9] Found some error, killing thread
+[worker 5] Found some error, killing thread
+[worker 3] Found some error, killing thread
+[worker 4] Found some error, killing thread
+[worker 2] Found some error, killing thread
+make: *** [makefile:25: run] Interrupt

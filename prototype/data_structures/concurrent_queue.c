@@ -43,17 +43,21 @@ void enqueue(struct queue *fila, int x){
 
 int dequeue(struct queue *fila, int timeout_sec, int* err){
     struct timespec ts;
-    clock_gettime(CLOCK_REALTIME, &ts);
-    ts.tv_sec += timeout_sec;
+    // CLOCK_REALTIME
     pthread_mutex_lock(&fila->lock);
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    ts.tv_sec += timeout_sec;
     while(fila->head == fila->tail){
         int rc = pthread_cond_timedwait(
             &fila->cond, 
             &fila->lock,
             &ts
         );
-        if(err && rc == ETIMEDOUT)
+        if(err && rc == ETIMEDOUT){
             *err = 1;
+            pthread_mutex_unlock(&fila->lock);
+            return 0;
+        }
     }
     int x = fila->buffer[fila->tail];
     fila->tail = INCMOD(fila->tail, fila->sz);
