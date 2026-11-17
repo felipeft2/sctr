@@ -15,7 +15,9 @@
 #include <sys/socket.h>
 #include <net/ethernet.h>
 #include <unistd.h>
+
 #include "concurrent_queue.c"
+#include "functions.c"
 
 #define LOG(id, fmt, ...) \
     fprintf(stderr, "[worker %d] " fmt "\n", (id), ##__VA_ARGS__)
@@ -26,9 +28,18 @@
 #define TAM 1024
 typedef long long ll;
 
+enum isAlive{
+    DEAD = 0,
+    ALIVE = 1
+};
 struct payload{
     int x;
     int error;
+};
+struct worker_metrics{
+    enum isAlive status;
+    double avg_cur;
+    double std_cur;
 };
 struct worker_data{
     int id, timeout;
@@ -36,6 +47,9 @@ struct worker_data{
 };
 struct worker{
     struct worker_data worker_data;
+    struct worker_metrics worker_metrics;
+    struct function50params params50;
+    struct function51params params51;
     pthread_t thread;
 };
 
@@ -47,6 +61,8 @@ void init_worker(
         int id,
         int timeout
     ){
+    worker = (struct worker*)malloc(sizeof(struct worker));
+    bzero(worker, sizeof(struct worker));
     worker->worker_data = (struct worker_data){
         .id = id,
         .timeout = timeout < 0 ? DEFAULT_TIMEOUT : timeout
@@ -64,6 +80,7 @@ void init_worker(
 void kill_worker(struct worker* worker){
     queue_destroy(&worker->worker_data.fila);
     pthread_kill(worker->thread, SIGTERM);
+    free(worker);
 }
 
 int create_packet(char* buffer, int data, int n){

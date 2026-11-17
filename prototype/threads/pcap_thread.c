@@ -27,10 +27,18 @@
 #define MAXWORKERS 128
 typedef unsigned char u_char;
 
+typedef struct warray {
+    int key;
+    struct worker value;
+} workers_array;
+
 void start_callback(struct worker *workers, int count){
-    memset(workers, -1, count * sizeof(struct worker));
+    // memset(workers, -1, count * sizeof(struct worker));
+    workers = NULL;
 }
 void destroy_callback(struct workers* cb){
+    // hmdefault(cb, NULL);
+    if(cb) hmfree(cb);
     return;
 }
 
@@ -53,16 +61,8 @@ void destroy_callback(struct workers* cb){
 // }
 
 struct worker* find_id(struct worker *workers, uint32_t target_id){
-    int empty = MAXWORKERS;
-    for(int i = 0; i<MAXWORKERS; ++i){
-        int wid = workers[i].worker_data.id;
-        if(wid == target_id){
-            return &workers[i];
-        }
-        if(wid == -1)
-            empty = empty < i ? empty : i;
-    }
-    return empty == MAXWORKERS ? NULL : &workers[empty];
+    struct worker* ptr = hmgetp(workers, target_id);
+    return ptr;
 }
 
 // TODO add error message if full
@@ -87,7 +87,8 @@ char remove_worker(
     if(worker == NULL || worker->worker_data.id == -1)
         return;
     kill_worker(&worker);
-    memset(worker, -1, sizeof(struct worker));
+    // memset(worker, -1, sizeof(struct worker));
+    hmdel(workers, worker->wid);
     return 1;
 }
 

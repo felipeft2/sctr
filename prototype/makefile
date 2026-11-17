@@ -1,8 +1,8 @@
 CC=gcc
-CFLAGS=-g -Wall -Wextra -I. -I./data_structures -I./threads
+CFLAGS=-g -Wall -Wextra -I. -I./data_structures -I./threads -I./cjson/cJSON.h
 
 DEFINES=-DSTB_DS_IMPLEMENTATION
-LIBS=-lpcap -lpthread -lm
+LIBS=-lpcap -lpthread -lm 
 
 WARNING=-Wall -W
 
@@ -11,7 +11,7 @@ LDFLAGS += $(shell pkg-config --libs json-c)
 
 SRC=main.c
 BUILD_DIR=./binaries
-C_FILES=
+C_FILES=./cjson/cJSON.c
 TARGET=$(BUILD_DIR)/main.exe
 
 .PHONY: all compile run clean
