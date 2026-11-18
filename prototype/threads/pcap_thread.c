@@ -3,172 +3,133 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <pcap.h>
-#include <string.h>
-#include <arpa/inet.h>
-#include <netinet/ip.h>
-#include <netinet/ip_icmp.h>
-#include <net/ethernet.h>
-#include <netinet/udp.h>
-#include <sys/socket.h>
 #include <pthread.h>
-#include <semaphore.h>
-#include "packets.c"
+#include <stdbool.h>
 
+#include "packets.c"
 #include "concurrent_queue.c"
 #include "worker_thread.c"
 #include "dynamic_array.h"
+#include "functions.c"
 
 #define LOG(id, fmt, ...) \
     fprintf(stderr, "[worker %d] " fmt "\n", (id), ##__VA_ARGS__)
+#define scp(x) scp_impl((x), __LINE__, __FILE__)
 
-// TODO do a ifndef, since i use TAM very often
-#define TAM 65535
+#define BUF_SIZE 2048
 #define MAXWORKERS 128
 typedef unsigned char u_char;
 
+int scp_impl(int x, int line, const char* file){
+    if(x < 0){
+        fprintf(stderr, "Error at %s: %d\n", __FILE__, __LINE__);
+        exit(EXIT_FAILURE);
+    }
+    return x;
+}
+
 typedef struct warray {
     int key;
-    struct worker value;
+    struct worker* value;
 } workers_array;
+typedef struct parray{
+    int key;
+    function_params value;
+} params_array;
+typedef struct cb_args{
+    workers_array* warray;
+    params_array* parray;
+} callback_args;
 
-void start_callback(struct worker *workers, int count){
-    // memset(workers, -1, count * sizeof(struct worker));
-    workers = NULL;
-}
-void destroy_callback(struct workers* cb){
-    // hmdefault(cb, NULL);
-    if(cb) hmfree(cb);
-    return;
-}
-
-// Returns 1 if allocation was sucesuful.
-// Returns 1 even if the resource was already allocated
-// char manage_id(
-//     struct worker_data *worker_array,
-//     uint32_t* id_set, 
-//     uint32_t target_id
-// ){
-//     if(target_id >= 32 || target_id <= 0)
-//         return 0;
-//     if(!( ( (*id_set)>>target_id )&1 )){
-//         struct worker_data t;
-//         init_worker_data(&t, target_id);
-//         arrput(worker_array, t);
-//         *id_set |= 1<<target_id;
-//     }
-//     return 1; 
-// }
-
-struct worker* find_id(struct worker *workers, uint32_t target_id){
-    struct worker* ptr = hmgetp(workers, target_id);
+struct worker* find_id(workers_array *workers, uint32_t target_id){
+    struct worker* ptr = hmgetp_null(workers, target_id);
     return ptr;
 }
 
-// TODO add error message if full
-void manage_id(struct worker *workers, uint32_t target_id) {
+extern function_params default_params;
+
+// TODO add error message if full (I think this is fine, but revise it)
+// TODO check if status, else bring it back to life (i kinda fixed it but i don't trust it)
+bool manage_id(
+    struct workers_array *workers, 
+    uint32_t target_id,
+    uint32_t timeout,
+    function_params params
+) {
+    if(hmlen(workers) >= MAXWORKERS)
+        return false;
+   
     struct worker* worker = find_id(workers, target_id);
-    if(worker == NULL)
-        return;
-    init_worker(worker, target_id, -1);
-    return;
+    if(worker == NULL || worker->worker_data.status == DEAD){
+        if(worker->worker_data.status == DEAD)
+            free(worker);
+        struct worker* temp = init_worker(target_id, timeout, params)
+        hmput(workers, target_id, temp);
+    }
+    return true;
 }
-char push_to_worker_queue(struct worker *workers, int wid, int x) {
+bool push_to_worker_queue(struct worker *workers, struct in_packet pkt) {
+    int wid = pkt.mcu_id;
     struct worker* worker = find_id(workers, wid);
-    if(worker == NULL || worker->worker_data.id == -1)
-        return;
-    enqueue(&worker->worker_data.fila, x);
+    if(worker == NULL || worker->worker_data.status == DEAD)
+        return false;
+    enqueue(&worker->worker_data.fila, pkt);
+    return true;
 }
-char remove_worker(
+bool remove_worker(
     struct worker *workers, 
     int target_id
 ){
     struct worker* worker = find_id(workers, target_id);
-    if(worker == NULL || worker->worker_data.id == -1)
-        return;
-    kill_worker(&worker);
-    // memset(worker, -1, sizeof(struct worker));
-    hmdel(workers, worker->wid);
+    if(worker == NULL || worker->worker_data.status == DEAD)
+        return false;
+    kill_worker(worker);
+    hmdel(workers, target_id);
     return 1;
 }
 
-void got_packet(
-    u_char *args, 
-    const struct pcap_pkthdr *header, 
-    const u_char *packet
-){
-    struct worker *cb_args = args;
-
-    struct ether_header *eth = (struct ether_header*)packet;
-    
-    struct ip *ip = packet + sizeof(struct ether_header);
-    int ip_header_len = ip->ip_hl * 4;
-    
-    struct udphdr *udp = (u_char *)ip + ip_header_len;
-    int udp_header_len = sizeof(struct udphdr);
-    // TODO remove this after testing
-    if (ntohs(udp->uh_dport) != 5005)
-        return;
-    
-    u_char *payload = (u_char*)udp + udp_header_len;
-    int payload_len = ntohs(udp->uh_ulen) - udp_header_len;
-
-    if(!(ntohs(eth->ether_type) == ETHERTYPE_IP)
-        || !(ip->ip_p == IPPROTO_UDP)
-        || !(ntohs(udp->uh_dport) == 5005))
-        // || !(icmp->icmp_type == ICMP_ECHO))
-        return;
-    
-    struct in_packet pkt;
-    pkt = extract_data((char*)payload);
-    int target_id = pkt.mcu_id;
-    int x = pkt.val;
-    
-    LOG(-1, "Got %d from %d", x, target_id);
-
-    manage_id(cb_args, target_id);
-    push_to_worker_queue(cb_args, target_id, x);
-    LOG(-1, "Pushed %d to worker %d", x, target_id);
-
-    // TODO configure so that if a timeout happens, the
-    // set_id loses the bit corresponding to the id
-}
-
 void *pcap_thread(void *args){
-    pcap_t *handle;
-    char errbuf[PCAP_ERRBUF_SIZE];
-    struct bpf_program fp;
-    // TODO change this
-    char filter_exp[] = "";
-    bpf_u_int32 net, mask;
-    char iface[] = "lo";
-    char promiscuity = 1;
+    // TODO change this when it gets implemented in main
+    workers_array* vec = args->warray; 
+    int sd = scp(socket(AF_INET, SOCK_DGRAM, 0));
     
-    struct worker cb_args[MAXWORKERS];
-    start_callback(&cb_args, MAXWORKERS);
+    int opt = 1;
+    setsockopt(sd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    struct sockaddr_in server_addr = (struct sockaddr_in){
+        .sin_family = AF_INET,
+        .sin_port = htons(LISTEN_PORT),
+        .sin_addr.s_addr = INADDR_ANY
+    };
 
-    if (pcap_lookupnet(iface, &net, &mask, errbuf) == -1) {
-        fprintf(stderr, "Can't get netmask for device %s\n", iface);
-        net = 0;
-        mask = 0;
+    int rc = scp(bind(sd, 
+        (struct sockaddr*)&server_addr, 
+        sizeof(server_addr))
+    );
+
+    char buffer[BUF_SIZE];
+    struct sockaddr_in client_addr;
+    socken_t addr_len = sizeof(client_addr);
+
+    for(;;){
+        ssize_t n = scp(recvfrom(
+            sd, buffer, sizeof(buffer)-1, 0,
+            (struct sockaddr*)&client_addr, &addr_len
+        ));
+        buffer[n] = '\0';
+    
+        struct in_packet pkt;
+        bzero(pkt, sizeof(struct in_packet));
+        if(!parse_packet_data(buffer, n, &pkt))
+            continue;
+        // TODO change from default params
+        if(manage_id(vec, pkt.mcu_id, -1, default_params) 
+            && push_to_worker_queue(vec, pkt))
+            LOG(-1, "Pushed %d to worker %d", pkt.x, pkt.mcu_id);
+        else{ // TODO idk what to put here
+        }
     }
-
-    handle = pcap_open_live(iface, BUFSIZ, promiscuity, 1000, errbuf);
-    if (handle == NULL) {
-        fprintf(stderr, "Couldn't open device %s: %s\n", iface, errbuf);
-        exit(EXIT_FAILURE);
-    }
-
-    pcap_compile(handle, &fp, filter_exp, 0, net);
-    if(pcap_setfilter(handle, &fp) != 0){
-        pcap_perror(handle, "Error:");
-        exit(EXIT_FAILURE);
-    }
-
-    pcap_loop(handle, -1, got_packet, (u_char*)&cb_args);
-    pcap_close(handle);
-
-    destroy_callback(&cb_args);
+    close(sd);
+    return NULL;
 }
 
 #endif

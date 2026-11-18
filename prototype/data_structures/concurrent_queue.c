@@ -7,10 +7,15 @@
 #include <time.h>
 #include <errno.h>
 
-#define INCMOD(x, mod) (((x)+1) >= (mod) ? (x)+1-(mod) : (x)+1)
+#include "packets.c"
+
+#define INCMOD(x, mod) (((x)+1) >= (mod) ? 0 : (x)+1)
+
+// Can change this to whatever you need
+typedef struct packet_data in_type;
 
 struct queue {
-    int *buffer;
+    in_type *buffer;
     int head, tail, sz;
     pthread_mutex_t lock;
     pthread_cond_t cond;
@@ -31,7 +36,7 @@ void queue_destroy(struct queue *fila){
     pthread_cond_destroy(&fila->cond);
 }
 
-void enqueue(struct queue *fila, int x){
+void enqueue(struct queue *fila, in_type x){
     pthread_mutex_lock(&fila->lock);
     if(INCMOD(fila->head, fila->sz) == fila->tail)
         fila->tail = INCMOD(fila->head, fila->sz);
@@ -41,7 +46,7 @@ void enqueue(struct queue *fila, int x){
     pthread_mutex_unlock(&fila->lock);
 }
 
-int dequeue(struct queue *fila, int timeout_sec, int* err){
+in_type dequeue(struct queue *fila, int timeout_sec, int* err){
     struct timespec ts;
     // CLOCK_REALTIME
     pthread_mutex_lock(&fila->lock);
@@ -56,10 +61,10 @@ int dequeue(struct queue *fila, int timeout_sec, int* err){
         if(err && rc == ETIMEDOUT){
             *err = 1;
             pthread_mutex_unlock(&fila->lock);
-            return 0;
+            return (in_type){0};
         }
     }
-    int x = fila->buffer[fila->tail];
+    in_type x = fila->buffer[fila->tail];
     fila->tail = INCMOD(fila->tail, fila->sz);
     pthread_mutex_unlock(&fila->lock);
     if(err) *err = 0;

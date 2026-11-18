@@ -3,18 +3,10 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <pthread.h>
 #include <signal.h>
-#include <semaphore.h>
-#include <math.h>
-#include <pcap.h>
-#include <arpa/inet.h>
-#include <netinet/ip.h>
-#include <netinet/ip_icmp.h>
-#include <sys/socket.h>
-#include <net/ethernet.h>
 #include <unistd.h>
+#include <socket.h>
 
 #include "concurrent_queue.c"
 #include "functions.c"
@@ -32,73 +24,75 @@ enum isAlive{
     DEAD = 0,
     ALIVE = 1
 };
-struct payload{
-    int x;
-    int error;
-};
-struct worker_metrics{
+struct worker_data{
+    int id;
+    int timeout;
     enum isAlive status;
     double avg_cur;
     double std_cur;
-};
-struct worker_data{
-    int id, timeout;
     struct queue fila;
 };
 struct worker{
     struct worker_data worker_data;
-    struct worker_metrics worker_metrics;
-    struct function50params params50;
-    struct function51params params51;
+    function_params params;
     pthread_t thread;
 };
+typedef (struct worker**) workers_array;
 
 void *worker_loop(void* args);
 
-// TODO make the timeout logic more robust
-void init_worker(
-        struct worker *worker,
+struct worker * init_worker(
         int id,
-        int timeout
+        int timeout,
+        function_params params
     ){
-    worker = (struct worker*)malloc(sizeof(struct worker));
+    struct worker *worker = (struct worker*)malloc(sizeof(struct worker));
     bzero(worker, sizeof(struct worker));
-    worker->worker_data = (struct worker_data){
-        .id = id,
-        .timeout = timeout < 0 ? DEFAULT_TIMEOUT : timeout
+    *worker = (struct worker){
+        .worker_data = (struct worker_data){
+            .id = id,
+            .timeout = timeout < 0 ? DEFAULT_TIMEOUT : timeout,
+            .status = ALIVE,
+            .avg_cur = 0.0,
+            .std_cur = 0.0
+        },
+        .params = params
     };
     queue_init(&worker->worker_data.fila, QUEUE_TAM);
     int rc = pthread_create(
         &worker->thread, NULL, 
         worker_loop, (void*)&worker->worker_data
     );
+    // TODO check this VERY carrefully
+    pthread_detach(worker->thread);
     if(rc != 0){
         perror("pthread_create failed");
         exit(1);
     }
+    return worker;
 }
+
 void kill_worker(struct worker* worker){
-    queue_destroy(&worker->worker_data.fila);
     pthread_kill(worker->thread, SIGTERM);
+    queue_destroy(&worker->worker_data.fila);
     free(worker);
 }
 
-int create_packet(char* buffer, int data, int n){
-    snprintf(buffer, n, "Result: %d", data);
-
-    return strlen(buffer);
-}
-
+// TODO make the timeout logic more robust
 void *worker_loop(void* args){
-    struct worker_data *wid = (struct worker_data*)args;
-    struct queue *fila = &wid->fila;
-    int timeout = wid->timeout;
+    struct worker_data *wdata = &args->worker_data;
+    function_params params = args->params;
+    struct queue *fila = &wdata->fila;
+    int timeout = wdata->timeout;
+    state_function st;
+
+    statefn_init(&st, params);
 
     int sd, broadcast = 1;
     struct sockaddr_in sin;
     char buffer[TAM];
 
-    LOG(wid->id, "Started worker");
+    LOG(wdata->id, "Started worker");
 
     sd = socket(AF_INET, SOCK_DGRAM, 0);
     if(sd < 0){
@@ -116,37 +110,50 @@ void *worker_loop(void* args){
         .sin_port = htons(8080),
         .sin_addr.s_addr = INADDR_BROADCAST// inet_addr("192.168.1.255")
     };
-    // LOG(wid->id, "All ok here!");
 
     for(;;){
-        // blocks the thread
-        int err, data;
-        LOG(wid->id, "Waiting on queue %p", (void *)fila);
-        data = dequeue(fila, timeout, &err);
+        char err;
+        struct packet_data data;
+        
+        LOG(wdata->id, "Waiting on queue %p", (void *)fila);
+
+        packet_data = dequeue(fila, timeout, &err);
         if(err){
-            // TODO fill this in case there is a timeout
-            LOG(wid->id, "Found some error, killing thread");
+            LOG(wdata->id, "Found some error, killing thread");
             break;
         }
-
-        LOG(wid->id, "Got %d", data);
-        // TODO handle the function calculation
-        float x = 1 / (1 + exp(-data));
-        if(fabs(x - 0.5) < 1e-6)
+        LOG(wdata->id, "Got %d", data);
+        // TODO handle older data, maybe create a pq, but need to consider time
+        if(data.ts <= st->last_ts){
+            LOG(wdata->id, "Data is older, dropping packet");
             continue;
+        }
+        
+        // TODO update worker metrics
+        evaluate_overcurrent_protection(&st, data.x, data.ts);
+        if(!(st->tripped50 || st->tripped51))
+            continue;
+        struct output_packet outp = {
+            .mcu_id = data.mcu_id,
+            .ts = data.ts,
+            .tripped50 = st->tripped50,
+            .tripped51 = st->tripped51
+        };
 
-        int n = create_packet(buffer, data, sizeof(buffer));
+        int n = serialize_packet(buffer, sizeof(buffer), outp);
         ssize_t res = sendto(
             sd, buffer, n, 0,
             (struct sockaddr*)&sin, sizeof(sin)
         );
-        LOG(wid->id, "Echoed %s", buffer);
         if(res < 0){
             perror("sendto error");
             exit(1);
         }
-        LOG(wid->id, "dequeued val=%d, sent %zd bytes", data, res);
+        LOG(wdata->id, "Echoed %s", buffer);
+        // LOG(wid->id, "dequeued val=%d, sent %zd bytes", data, res);
     }
+    wdata->status = DEAD;
+    queue_destroy(&wdata->fila);
     close(sd);
 }
 
