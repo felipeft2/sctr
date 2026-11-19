@@ -4,49 +4,73 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <pthread.h>
 
-#include "pcap_thread.c"
-#include "worker_thread.c"
+#include "pcap_thread.h"
+#include "worker_thread.h"
 #include "microui.h"
 #include "renderer.h"
-#include "system_context.c"
+#include "system_context.h"
 
-void idk_window(mu_Context *ctx){
-    int screen_width = 800; 
-    int screen_height = 600; 
+/*
+int screen_width = 800; 
+int screen_height = 600; 
 
-    int flags = MU_OPT_NOTITLE | MU_OPT_NORESIZE | MU_OPT_NOCLOSE;
+int window_flags = MU_OPT_NOTITLE | MU_OPT_NORESIZE | MU_OPT_NOCLOSE;
 
-    if (mu_begin_window_ex(ctx, "MainWindow", mu_rect(0, 0, screen_width, screen_height), flags)) {
-        mu_layout_row(ctx, 2, (int[]) { 100, -1 }, 0);
-        
-        mu_label(ctx, "Nome:");
-        static char nome_buf[64];
-        mu_textbox(ctx, nome_buf, sizeof(nome_buf));
-        
-        mu_label(ctx, "E-mail:");
-        static char email_buf[64];
-        mu_textbox(ctx, email_buf, sizeof(email_buf));
+static const char button_map[256] = {
+  [ SDL_BUTTON_LEFT   & 0xff ] =  MU_MOUSE_LEFT,
+  [ SDL_BUTTON_RIGHT  & 0xff ] =  MU_MOUSE_RIGHT,
+  [ SDL_BUTTON_MIDDLE & 0xff ] =  MU_MOUSE_MIDDLE,
+};
 
-        mu_layout_row(ctx, 1, (int[]) { -1 }, 0);
-        if (mu_button(ctx, "Salvar Cadastro")) {
+static const char key_map[256] = {
+  [ SDLK_LSHIFT       & 0xff ] = MU_KEY_SHIFT,
+  [ SDLK_RSHIFT       & 0xff ] = MU_KEY_SHIFT,
+  [ SDLK_LCTRL        & 0xff ] = MU_KEY_CTRL,
+  [ SDLK_RCTRL        & 0xff ] = MU_KEY_CTRL,
+  [ SDLK_LALT         & 0xff ] = MU_KEY_ALT,
+  [ SDLK_RALT         & 0xff ] = MU_KEY_ALT,
+  [ SDLK_RETURN       & 0xff ] = MU_KEY_RETURN,
+  [ SDLK_BACKSPACE    & 0xff ] = MU_KEY_BACKSPACE,
+};
 
-        }
-
-        mu_end_window(ctx);
-    }
+static int text_width(mu_Font font, const char *text, int len) {
+  if (len == -1) { len = strlen(text); }
+  return r_get_text_width(text, len);
 }
+
+static int text_height(mu_Font font) {
+  return r_get_text_height();
+}
+
+static void process_frame(mu_Context* ctx, systemContext* sctx){
+    mu_begin(ctx);
+    sctr_ui(ctx, sctx);
+    mu_end(ctx);
+}
+
+mu_Context* initialize(){
+    SDL_Init(SDL_INIT_EVERYTHING);
+    r_init();
+
+    mu_Context* ctx = malloc(sizeof(mu_Context));
+    mu_init(ctx);
+    ctx->text_width = text_width;
+    ctx->text_height = text_height;
+
+    return ctx;
+}
+*/
 
 systemContext ctx;
 
-int main(){
+int main(int argv, char* argc[]){
     pthread_t thread_pcap;
 
     system_context_init(&ctx);
     pthread_create(&thread_pcap, NULL, pcap_thread, (void*)&ctx);
     printf("Created pcap thread");
-    pthread_detach(thread_pcap);
+    pthread_join(thread_pcap, NULL);
 
     return 0;
 }

@@ -1,46 +1,15 @@
-#ifndef WORKER_THREAD
-#define WORKER_THREAD
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <pthread.h>
-#include <signal.h>
 #include <unistd.h>
-#include <socket.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <string.h>
 
-#include "concurrent_queue.c"
-#include "functions.c"
-
-#define LOG(id, fmt, ...) \
-    fprintf(stderr, "[worker %d] " fmt "\n", (id), ##__VA_ARGS__)
-
-#define DEFAULT_TIMEOUT 3
-
-#define QUEUE_TAM 1024
-#define TAM 1024
-typedef long long ll;
-
-enum isAlive{
-    DEAD = 0,
-    ALIVE = 1
-};
-struct worker_data{
-    int id;
-    int timeout;
-    enum isAlive status;
-    double avg_cur;
-    double std_cur;
-    struct queue fila;
-    systemContext *ctx;
-    function_params params;
-};
-struct worker{
-    struct worker_data worker_data;
-    pthread_t thread;
-};
-typedef (struct worker**) workers_array;
-
-void *worker_loop(void* args);
+#include "system_context.h"
+#include "concurrent_queue.h"
+#include "functions.h"
+#include "worker_thread.h"
 
 struct worker * init_worker(
         int id,
@@ -57,9 +26,9 @@ struct worker * init_worker(
             .status = ALIVE,
             .avg_cur = 0.0,
             .std_cur = 0.0,
-            .ctx = ctx
-        },
-        .params = params
+            .ctx = ctx,
+            .params = params
+        }
     };
     queue_init(&worker->worker_data.fila, QUEUE_TAM);
     int rc = pthread_create(
@@ -119,10 +88,10 @@ void *worker_loop(void* args){
             break;
         bool err;
         struct packet_data data;
-        
+
         LOG(wdata->id, "Waiting on queue %p", (void *)fila);
 
-        packet_data = dequeue(fila, timeout, &err);
+        data = dequeue(fila, timeout, &err);
         if(err){
             LOG(wdata->id, "Found some error, killing thread");
             break;
@@ -134,8 +103,8 @@ void *worker_loop(void* args){
             continue;
         }
 
-        double* avg_cur = &wdata->worker_data.avg_cur;
-        double* avg_std = &wdata->worker_data.std_cur;
+        double* avg_cur = &wdata->avg_cur;
+        double* std_cur = &wdata->std_cur;
         *avg_cur = *avg_cur*alpha + (1-alpha)*data.x;
         *std_cur = *std_cur*alpha + (1-alpha)*fabs(data.x - *avg_cur);
         // TODO update metrics for the global context
@@ -165,7 +134,3 @@ void *worker_loop(void* args){
     queue_destroy(&wdata->fila);
     close(sd);
 }
-
-#undef TAM
-
-#endif

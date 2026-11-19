@@ -1,58 +1,37 @@
-#ifndef PCAP_THREAD
-#define PCAP_THREAD
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <pthread.h>
 #include <stdbool.h>
+#include <sys/socket.h>
+#include <string.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <unistd.h>
 
-#include "packets.c"
-#include "concurrent_queue.c"
-#include "worker_thread.c"
+#include "pcap_thread.h"
+#include "concurrent_queue.h"
+#include "worker_thread.h"
 #include "dynamic_array.h"
-#include "functions.c"
-#include "system_context.c"
-
-#define LOG(id, fmt, ...) \
-    fprintf(stderr, "[worker %d] " fmt "\n", (id), ##__VA_ARGS__)
-#define scp(x) scp_impl((x), __LINE__, __FILE__)
-
-#define BUF_SIZE 2048
-#define MAXWORKERS 128
-typedef unsigned char u_char;
+#include "functions.h"
+#include "system_context.h"
 
 int scp_impl(int x, int line, const char* file){
     if(x < 0){
-        fprintf(stderr, "Error at %s: %d\n", __FILE__, __LINE__);
+        fprintf(stderr, "Error at %s: %d\n", file, line);
         exit(EXIT_FAILURE);
     }
     return x;
 }
-
-typedef struct warray {
-    int key;
-    struct worker* value;
-} workers_array;
-typedef struct parray{
-    int key;
-    function_params value;
-} params_array;
-typedef struct cb_args{
-    workers_array* warray;
-    params_array* parray;
-} callback_args;
 
 struct worker* find_id(workers_array *workers, uint32_t target_id){
     struct worker* ptr = hmget(workers, target_id);
     return ptr;
 }
 
-extern function_params default_params;
-
 // TODO add error message if full (I think this is fine, but revise it)
 // TODO check if status, else bring it back to life (i kinda fixed it but i don't trust it)
 bool manage_id(
-    struct workers_array *workers, 
+    workers_array *workers, 
     uint32_t target_id,
     uint32_t timeout,
     systemContext* ctx
@@ -77,7 +56,7 @@ bool manage_id(
     }
     return true;
 }
-bool push_to_worker_queue(struct worker *workers, struct packet_data pkt) {
+bool push_to_worker_queue(workers_array* workers, struct packet_data pkt) {
     int wid = pkt.mcu_id;
     struct worker* worker = find_id(workers, wid);
     if(worker == NULL || worker->worker_data.status == DEAD)
@@ -86,7 +65,7 @@ bool push_to_worker_queue(struct worker *workers, struct packet_data pkt) {
     return true;
 }
 bool remove_worker(
-    struct worker* workers, 
+    workers_array* workers, 
     systemContext* ctx,
     int target_id
 ){
@@ -99,7 +78,7 @@ bool remove_worker(
     
     // TODO idk about this lock, feels wrong
     pthread_mutex_lock(&ctx->slots_lock);
-    hmdel(ctx, target_id);
+    hmdel(ctx->slots, target_id);
     pthread_mutex_unlock(&ctx->slots_lock);
     
     return 1;
@@ -125,7 +104,7 @@ void *pcap_thread(void *args){
 
     char buffer[BUF_SIZE];
     struct sockaddr_in client_addr;
-    socken_t addr_len = sizeof(client_addr);
+    socklen_t addr_len = sizeof(client_addr);
 
     for(;;){
         ssize_t n = scp(recvfrom(
@@ -135,7 +114,7 @@ void *pcap_thread(void *args){
         buffer[n] = '\0';
     
         struct packet_data pkt;
-        bzero(pkt, sizeof(struct packet_data));
+        bzero(&pkt, sizeof(struct packet_data));
         if(!parse_packet_data(buffer, n, &pkt))
             continue;
         // TODO change from default params
@@ -148,5 +127,3 @@ void *pcap_thread(void *args){
     close(sd);
     return NULL;
 }
-
-#endif

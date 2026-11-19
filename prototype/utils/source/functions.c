@@ -2,36 +2,7 @@
 #include <stdbool.h>
 #include <math.h>
 
-#define EPS 1e-6
-#define TIMESTAMP_TO_SEC 1.0
-#define DT_LIM 120
-
-typedef int32_t timestamp;
-typedef double current;
-typedef double tms;
-typedef double accumulator;
-
-typedef struct fparams {
-    struct params50 {
-        current pickup_current;
-    } params50;
-    struct params51{
-        tms tmsetting;
-        current pickup_current;
-        double k, alpha, k_reset;
-    } params51;
-} function_params;
-
-function_params default_params = {
-    .params50 = {.pickup_current = 50},
-    .params51 = {
-        .pickup_current=10,
-        .alpha=0.02,
-        .k=0.14,
-        .k_reset=13.5,
-        .tmsetting=0.5
-    }
-};
+#include "functions.h"
 
 bool process_func50(
     current rms,
@@ -82,15 +53,6 @@ bool process_func51(
     }
     return false;
 }
-
-typedef struct stfunc {
-    function_params params;
-    accumulator acc;
-    timestamp last_ts;
-    bool initialized;
-    bool tripped50;
-    bool tripped51;
-} state_function;
 
 void statefn_init(
     state_function* st,

@@ -1,265 +1,115 @@
-In file included from main.c:5:
-./threads/pcap_thread.c:33:30: warning: ‘struct workers’ declared inside parameter list will not be visible outside of this definition or declaration
-   33 | void destroy_callback(struct workers* cb){
-      |                              ^~~~~~~
-./threads/pcap_thread.c: In function ‘destroy_callback’:
-./threads/pcap_thread.c:33:39: warning: unused parameter ‘cb’ [-Wunused-parameter]
-   33 | void destroy_callback(struct workers* cb){
-      |                       ~~~~~~~~~~~~~~~~^~
-./threads/pcap_thread.c: In function ‘find_id’:
-./threads/pcap_thread.c:59:16: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-   59 |         if(wid == target_id){
-      |                ^~
-./threads/pcap_thread.c: In function ‘push_to_worker_queue’:
-./threads/pcap_thread.c:79:9: warning: ‘return’ with no value, in function returning non-void [-Wreturn-type]
-   79 |         return;
-      |         ^~~~~~
-./threads/pcap_thread.c:76:6: note: declared here
-   76 | char push_to_worker_queue(struct worker *workers, int wid, int x) {
-      |      ^~~~~~~~~~~~~~~~~~~~
-./threads/pcap_thread.c: In function ‘remove_worker’:
-./threads/pcap_thread.c:88:9: warning: ‘return’ with no value, in function returning non-void [-Wreturn-type]
-   88 |         return;
-      |         ^~~~~~
-./threads/pcap_thread.c:82:6: note: declared here
-   82 | char remove_worker(
-      |      ^~~~~~~~~~~~~
-./threads/pcap_thread.c:89:17: warning: passing argument 1 of ‘kill_worker’ from incompatible pointer type [-Wincompatible-pointer-types]
-   89 |     kill_worker(&worker);
-      |                 ^~~~~~~
-      |                 |
-      |                 struct worker **
-In file included from ./threads/pcap_thread.c:19,
-                 from main.c:5:
-./threads/worker_thread.c:64:33: note: expected ‘struct worker *’ but argument is of type ‘struct worker **’
-   64 | void kill_worker(struct worker* worker){
-      |                  ~~~~~~~~~~~~~~~^~~~~~
-In file included from main.c:5:
-./threads/pcap_thread.c: In function ‘got_packet’:
-./threads/pcap_thread.c:99:30: warning: initialization of ‘struct worker *’ from incompatible pointer type ‘u_char *’ {aka ‘unsigned char *’} [-Wincompatible-pointer-types]
-   99 |     struct worker *cb_args = args;
-      |                              ^~~~
-./threads/pcap_thread.c:103:21: warning: initialization of ‘struct ip *’ from incompatible pointer type ‘const u_char *’ {aka ‘const unsigned char *’} [-Wincompatible-pointer-types]
-  103 |     struct ip *ip = packet + sizeof(struct ether_header);
-      |                     ^~~~~~
-./threads/pcap_thread.c:106:26: warning: initialization of ‘struct udphdr *’ from incompatible pointer type ‘u_char *’ {aka ‘unsigned char *’} [-Wincompatible-pointer-types]
-  106 |     struct udphdr *udp = (u_char *)ip + ip_header_len;
-      |                          ^
-./threads/pcap_thread.c:113:9: warning: unused variable ‘payload_len’ [-Wunused-variable]
-  113 |     int payload_len = ntohs(udp->uh_ulen) - udp_header_len;
-      |         ^~~~~~~~~~~
-./threads/pcap_thread.c:96:31: warning: unused parameter ‘header’ [-Wunused-parameter]
-   96 |     const struct pcap_pkthdr *header,
-      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~
-./threads/pcap_thread.c: In function ‘pcap_thread’:
-./threads/pcap_thread.c:147:20: warning: passing argument 1 of ‘start_callback’ from incompatible pointer type [-Wincompatible-pointer-types]
-  147 |     start_callback(&cb_args, MAXWORKERS);
-      |                    ^~~~~~~~
-      |                    |
-      |                    struct worker (*)[128]
-./threads/pcap_thread.c:30:36: note: expected ‘struct worker *’ but argument is of type ‘struct worker (*)[128]’
-   30 | void start_callback(struct worker *workers, int count){
-      |                     ~~~~~~~~~~~~~~~^~~~~~~
-./threads/pcap_thread.c:170:22: warning: passing argument 1 of ‘destroy_callback’ from incompatible pointer type [-Wincompatible-pointer-types]
-  170 |     destroy_callback(&cb_args);
-      |                      ^~~~~~~~
-      |                      |
-      |                      struct worker (*)[128]
-./threads/pcap_thread.c:33:39: note: expected ‘struct workers *’ but argument is of type ‘struct worker (*)[128]’
-   33 | void destroy_callback(struct workers* cb){
-      |                       ~~~~~~~~~~~~~~~~^~
-./threads/pcap_thread.c:136:25: warning: unused parameter ‘args’ [-Wunused-parameter]
-  136 | void *pcap_thread(void *args){
-      |                   ~~~~~~^~~~
-In file included from ./threads/pcap_thread.c:19,
-                 from main.c:5:
-./threads/worker_thread.c: In function ‘worker_loop’:
-./threads/worker_thread.c:134:1: warning: control reaches end of non-void function [-Wreturn-type]
-  134 | }
+main.c: In function ‘main’:
+main.c:67:14: warning: unused parameter ‘argv’ [-Wunused-parameter]
+   67 | int main(int argv, char* argc[]){
+      |          ~~~~^~~~
+main.c:67:26: warning: unused parameter ‘argc’ [-Wunused-parameter]
+   67 | int main(int argv, char* argc[]){
+      |                    ~~~~~~^~~~~~
+In file included from threads/source/pcap_thread.c:14:
+threads/source/pcap_thread.c: In function ‘find_id’:
+./data_structures/dynamic_array.h:599:31: warning: initialization of ‘struct worker *’ from incompatible pointer type ‘struct worker **’ [-Wincompatible-pointer-types]
+  599 | #define stbds_hmget(t, k)     (stbds_hmgetp(t,k)->value)
+      |                               ^
+./data_structures/dynamic_array.h:419:21: note: in expansion of macro ‘stbds_hmget’
+  419 | #define hmget       stbds_hmget
+      |                     ^~~~~~~~~~~
+threads/source/pcap_thread.c:27:26: note: in expansion of macro ‘hmget’
+   27 |     struct worker* ptr = hmget(workers, target_id);
+      |                          ^~~~~
+threads/source/pcap_thread.c: In function ‘manage_id’:
+threads/source/pcap_thread.c:44:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+   44 |         if(worker != NULL)
+      |         ^~
+threads/source/pcap_thread.c:47:13: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+   47 |             function_params params = get_params(ctx, target_id);
+      |             ^~~~~~~~~~~~~~~
+./data_structures/dynamic_array.h:566:35: warning: assignment to ‘struct worker **’ from incompatible pointer type ‘struct worker *’ [-Wincompatible-pointer-types]
+  566 |      (t)[stbds_temp((t)-1)].value = (v))
+      |                                   ^
+./data_structures/dynamic_array.h:417:21: note: in expansion of macro ‘stbds_hmput’
+  417 | #define hmput       stbds_hmput
+      |                     ^~~~~~~~~~~
+threads/source/pcap_thread.c:49:9: note: in expansion of macro ‘hmput’
+   49 |         hmput(workers, target_id, temp);
+      |         ^~~~~
+threads/source/pcap_thread.c: In function ‘remove_worker’:
+./data_structures/dynamic_array.h:587:153: warning: right-hand operand of comma expression has no effect [-Wunused-value]
+  587 |     (((t) = stbds_hmdel_key_wrapper((t),sizeof *(t), (void*) STBDS_ADDRESSOF((t)->key, (k)), sizeof (t)->key, STBDS_OFFSETOF((t),key), STBDS_HM_BINARY)),(t)?stbds_temp((t)-1):0)
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+./data_structures/dynamic_array.h:427:21: note: in expansion of macro ‘stbds_hmdel’
+  427 | #define hmdel       stbds_hmdel
+      |                     ^~~~~~~~~~~
+threads/source/pcap_thread.c:77:5: note: in expansion of macro ‘hmdel’
+   77 |     hmdel(workers, target_id);
+      |     ^~~~~
+./data_structures/dynamic_array.h:587:153: warning: right-hand operand of comma expression has no effect [-Wunused-value]
+  587 |     (((t) = stbds_hmdel_key_wrapper((t),sizeof *(t), (void*) STBDS_ADDRESSOF((t)->key, (k)), sizeof (t)->key, STBDS_OFFSETOF((t),key), STBDS_HM_BINARY)),(t)?stbds_temp((t)-1):0)
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+./data_structures/dynamic_array.h:427:21: note: in expansion of macro ‘stbds_hmdel’
+  427 | #define hmdel       stbds_hmdel
+      |                     ^~~~~~~~~~~
+threads/source/pcap_thread.c:81:5: note: in expansion of macro ‘hmdel’
+   81 |     hmdel(ctx->slots, target_id);
+      |     ^~~~~
+threads/source/pcap_thread.c: In function ‘pcap_thread’:
+threads/source/pcap_thread.c:118:31: warning: pointer targets in passing argument 1 of ‘parse_packet_data’ differ in signedness [-Wpointer-sign]
+  118 |         if(!parse_packet_data(buffer, n, &pkt))
+      |                               ^~~~~~
+      |                               |
+      |                               char *
+In file included from ./threads/include/pcap_thread.h:6,
+                 from threads/source/pcap_thread.c:11:
+./utils/include/packets.h:24:39: note: expected ‘const uint8_t *’ {aka ‘const unsigned char *’} but argument is of type ‘char *’
+   24 | bool parse_packet_data(const uint8_t *buffer,size_t len,struct packet_data *pkt);
+      |                        ~~~~~~~~~~~~~~~^~~~~~
+In file included from threads/source/pcap_thread.c:13:
+./threads/include/worker_thread.h:9:21: warning: format ‘%d’ expects argument of type ‘int’, but argument 4 has type ‘current’ {aka ‘double’} [-Wformat=]
+    9 |     fprintf(stderr, "[worker %d] " fmt "\n", (id), ##__VA_ARGS__)
+      |                     ^~~~~~~~~~~~~~
+threads/source/pcap_thread.c:123:13: note: in expansion of macro ‘LOG’
+  123 |             LOG(-1, "Pushed %d to worker %d", pkt.x, pkt.mcu_id);
+      |             ^~~
+threads/source/pcap_thread.c:100:9: warning: unused variable ‘rc’ [-Wunused-variable]
+  100 |     int rc = scp(bind(sd,
+      |         ^~
+In file included from threads/source/worker_thread.c:12:
+threads/source/worker_thread.c: In function ‘worker_loop’:
+./threads/include/worker_thread.h:9:21: warning: format ‘%d’ expects argument of type ‘int’, but argument 4 has type ‘struct packet_data’ [-Wformat=]
+    9 |     fprintf(stderr, "[worker %d] " fmt "\n", (id), ##__VA_ARGS__)
+      |                     ^~~~~~~~~~~~~~
+threads/source/worker_thread.c:99:9: note: in expansion of macro ‘LOG’
+   99 |         LOG(wdata->id, "Got %d", data);
+      |         ^~~
+threads/source/worker_thread.c:57:20: warning: unused variable ‘ctx’ [-Wunused-variable]
+   57 |     systemContext* ctx = wdata->ctx;
+      |                    ^~~
+threads/source/worker_thread.c:136:1: warning: control reaches end of non-void function [-Wreturn-type]
+  136 | }
       | ^
-In file included from main.c:5:
-./threads/pcap_thread.c: In function ‘pcap_thread’:
-./threads/pcap_thread.c:171:1: warning: control reaches end of non-void function [-Wreturn-type]
-  171 | }
-      | ^
-[worker -1] Got 24 from 0
-[worker -1] Pushed 24 to worker 0
-[worker -1] Got 14 from 1
-[worker -1] Pushed 14 to worker 1
-[worker 1] Started worker
-[worker -1] Got 85 from 2
-[worker 0] Started worker
-[worker -1] Pushed 85 to worker 2
-[worker -1] Got 68 from 3
-[worker 0] Waiting on queue 0x7f4ba92e2dd8
-[worker 0] Got 24
-[worker -1] Pushed 68 to worker 3
-[worker -1] Got 25 from 4
-[worker -1] Pushed 25 to worker 4
-[worker -1] Got 92 from 5
-[worker -1] Pushed 92 to worker 5
-[worker -1] Got 85 from 6
-[worker -1] Pushed 85 to worker 6
-[worker -1] Got 86 from 7
-[worker -1] Pushed 86 to worker 7
-[worker -1] Got 9 from 8
-[worker 6] Started worker
-[worker -1] Pushed 9 to worker 8
-[worker -1] Got 52 from 9
-[worker 2] Started worker
-[worker 2] Waiting on queue 0x7f4ba92e2ed8
-[worker 2] Got 85
-[worker 0] Echoed Result: 24
-[worker 0] dequeued val=24, sent 10 bytes
-[worker 0] Waiting on queue 0x7f4ba92e2dd8
-[worker 1] Waiting on queue 0x7f4ba92e2e58
-[worker 1] Got 14
-[worker 1] Echoed Result: 14
-[worker 1] dequeued val=14, sent 10 bytes
-[worker 1] Waiting on queue 0x7f4ba92e2e58
-[worker -1] Pushed 52 to worker 9
-[worker 3] Started worker
-[worker 3] Waiting on queue 0x7f4ba92e2f58
-[worker 3] Got 68
-[worker 3] Echoed Result: 68
-[worker 3] dequeued val=68, sent 10 bytes
-[worker 3] Waiting on queue 0x7f4ba92e2f58
-[worker 7] Started worker
-[worker 7] Waiting on queue 0x7f4ba92e3158
-[worker 7] Got 86
-[worker 9] Started worker
-[worker 9] Waiting on queue 0x7f4ba92e3258
-[worker 9] Got 52
-[worker 7] Echoed Result: 86
-[worker 7] dequeued val=86, sent 10 bytes
-[worker 7] Waiting on queue 0x7f4ba92e3158
-[worker 5] Started worker
-[worker 5] Waiting on queue 0x7f4ba92e3058
-[worker 5] Got 92
-[worker 5] Echoed Result: 92
-[worker 5] dequeued val=92, sent 10 bytes
-[worker 5] Waiting on queue 0x7f4ba92e3058
-[worker 4] Started worker
-[worker 4] Waiting on queue 0x7f4ba92e2fd8
-[worker 4] Got 25
-[worker 4] Echoed Result: 25
-[worker 4] dequeued val=25, sent 10 bytes
-[worker 4] Waiting on queue 0x7f4ba92e2fd8
-[worker 9] Echoed Result: 52
-[worker 9] dequeued val=52, sent 10 bytes
-[worker 9] Waiting on queue 0x7f4ba92e3258
-[worker 6] Waiting on queue 0x7f4ba92e30d8
-[worker 6] Got 85
-[worker 6] Echoed Result: 85
-[worker 6] dequeued val=85, sent 10 bytes
-[worker 6] Waiting on queue 0x7f4ba92e30d8
-[worker 2] Echoed Result: 85
-[worker 2] dequeued val=85, sent 10 bytes
-[worker 2] Waiting on queue 0x7f4ba92e2ed8
-[worker 8] Started worker
-[worker 8] Waiting on queue 0x7f4ba92e31d8
-[worker 8] Got 9
-[worker 8] Echoed Result: 9
-[worker 8] dequeued val=9, sent 9 bytes
-[worker 8] Waiting on queue 0x7f4ba92e31d8
-[worker 0] Found some error, killing thread
-[worker 1] Found some error, killing thread
-[worker 3] Found some error, killing thread
-[worker 7] Found some error, killing thread
-[worker 5] Found some error, killing thread
-[worker 9] Found some error, killing thread
-[worker 4] Found some error, killing thread
-[worker 8] Found some error, killing thread
-[worker 6] Found some error, killing thread
-[worker 2] Found some error, killing thread
-[worker -1] Got 2 from 0
-[worker -1] Pushed 2 to worker 0
-[worker 0] Started worker
-[worker 0] Waiting on queue 0x7f4ba92e2dd8
-[worker 0] Got 2
-[worker 0] Echoed Result: 2
-[worker 0] dequeued val=2, sent 9 bytes
-[worker 0] Waiting on queue 0x7f4ba92e2dd8
-[worker -1] Got 100 from 1
-[worker -1] Pushed 100 to worker 1
-[worker -1] Got 63 from 2
-[worker -1] Pushed 63 to worker 2
-[worker -1] Got 33 from 3
-[worker -1] Pushed 33 to worker 3
-[worker -1] Got 53 from 4
-[worker 1] Started worker
-[worker 1] Waiting on queue 0x7f4ba92e2e58
-[worker 1] Got 100
-[worker -1] Pushed 53 to worker 4
-[worker -1] Got 43 from 5
-[worker -1] Pushed 43 to worker 5
-[worker -1] Got 82 from 6
-[worker -1] Pushed 82 to worker 6
-[worker -1] Got 8 from 7
-[worker -1] Pushed 8 to worker 7
-[worker -1] Got 11 from 8
-[worker -1] Pushed 11 to worker 8
-[worker -1] Got 85 from 9
-[worker 1] Echoed Result: 100
-[worker 1] dequeued val=100, sent 11 bytes
-[worker 1] Waiting on queue 0x7f4ba92e2e58
-[worker -1] Pushed 85 to worker 9
-[worker 4] Started worker
-[worker 8] Started worker
-[worker 8] Waiting on queue 0x7f4ba92e31d8
-[worker 8] Got 11
-[worker 4] Waiting on queue 0x7f4ba92e2fd8
-[worker 4] Got 53
-[worker 8] Echoed Result: 11
-[worker 8] dequeued val=11, sent 10 bytes
-[worker 8] Waiting on queue 0x7f4ba92e31d8
-[worker 6] Started worker
-[worker 6] Waiting on queue 0x7f4ba92e30d8
-[worker 6] Got 82
-[worker 6] Echoed Result: 82
-[worker 6] dequeued val=82, sent 10 bytes
-[worker 6] Waiting on queue 0x7f4ba92e30d8
-[worker 7] Started worker
-[worker 7] Waiting on queue 0x7f4ba92e3158
-[worker 7] Got 8
-[worker 7] Echoed Result: 8
-[worker 7] dequeued val=8, sent 9 bytes
-[worker 7] Waiting on queue 0x7f4ba92e3158
-[worker 9] Started worker
-[worker 9] Waiting on queue 0x7f4ba92e3258
-[worker 9] Got 85
-[worker 9] Echoed Result: 85
-[worker 9] dequeued val=85, sent 10 bytes
-[worker 9] Waiting on queue 0x7f4ba92e3258
-[worker 5] Started worker
-[worker 5] Waiting on queue 0x7f4ba92e3058
-[worker 5] Got 43
-[worker 5] Echoed Result: 43
-[worker 5] dequeued val=43, sent 10 bytes
-[worker 5] Waiting on queue 0x7f4ba92e3058
-[worker 3] Started worker
-[worker 2] Started worker
-[worker 4] Echoed Result: 53
-[worker 4] dequeued val=53, sent 10 bytes
-[worker 4] Waiting on queue 0x7f4ba92e2fd8
-[worker 3] Waiting on queue 0x7f4ba92e2f58
-[worker 3] Got 33
-[worker 3] Echoed Result: 33
-[worker 3] dequeued val=33, sent 10 bytes
-[worker 3] Waiting on queue 0x7f4ba92e2f58
-[worker 2] Waiting on queue 0x7f4ba92e2ed8
-[worker 2] Got 63
-[worker 2] Echoed Result: 63
-[worker 2] dequeued val=63, sent 10 bytes
-[worker 2] Waiting on queue 0x7f4ba92e2ed8
-[worker 0] Found some error, killing thread
-[worker 1] Found some error, killing thread
-[worker 8] Found some error, killing thread
-[worker 6] Found some error, killing thread
-[worker 7] Found some error, killing thread
-[worker 9] Found some error, killing thread
-[worker 5] Found some error, killing thread
-[worker 3] Found some error, killing thread
-[worker 4] Found some error, killing thread
-[worker 2] Found some error, killing thread
-make: *** [makefile:25: run] Interrupt
+utils/source/packets.c: In function ‘parse_packet_data’:
+utils/source/packets.c:26:12: warning: unused parameter ‘len’ [-Wunused-parameter]
+   26 |     size_t len,
+      |     ~~~~~~~^~~
+utils/source/system_context.c: In function ‘system_context_init’:
+utils/source/system_context.c:10:5: warning: implicit declaration of function ‘memset’ [-Wimplicit-function-declaration]
+   10 |     memset(
+      |     ^~~~~~
+utils/source/system_context.c:6:1: note: include ‘<string.h>’ or provide a declaration of ‘memset’
+    5 | #include "functions.h"
+  +++ |+#include <string.h>
+    6 | 
+utils/source/system_context.c:10:5: warning: incompatible implicit declaration of built-in function ‘memset’ [-Wbuiltin-declaration-mismatch]
+   10 |     memset(
+      |     ^~~~~~
+utils/source/system_context.c:10:5: note: include ‘<string.h>’ or provide a declaration of ‘memset’
+/usr/bin/ld: /tmp/ccy8A7gr.o: warning: relocation against `default_params' in read-only section `.text'
+/usr/bin/ld: /tmp/ccy8A7gr.o: in function `get_params':
+/home/znca209/coding/sctr_new/prototype/utils/source/system_context.c:26:(.text+0x11e): undefined reference to `default_params'
+/usr/bin/ld: /home/znca209/coding/sctr_new/prototype/utils/source/system_context.c:26:(.text+0x125): undefined reference to `default_params'
+/usr/bin/ld: /home/znca209/coding/sctr_new/prototype/utils/source/system_context.c:26:(.text+0x133): undefined reference to `default_params'
+/usr/bin/ld: /home/znca209/coding/sctr_new/prototype/utils/source/system_context.c:26:(.text+0x13a): undefined reference to `default_params'
+/usr/bin/ld: /home/znca209/coding/sctr_new/prototype/utils/source/system_context.c:26:(.text+0x149): undefined reference to `default_params'
+/usr/bin/ld: /tmp/ccy8A7gr.o:/home/znca209/coding/sctr_new/prototype/utils/source/system_context.c:26: more undefined references to `default_params' follow
+/usr/bin/ld: warning: creating DT_TEXTREL in a PIE
+collect2: error: ld returned 1 exit status
+make: *** [makefile:42: compile] Error 1
