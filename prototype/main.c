@@ -1,10 +1,16 @@
+#include <SDL2/SDL.h>
+#include <SDL2/SDL_main.h>
+
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <pthread.h>
 
 #include "pcap_thread.c"
 #include "worker_thread.c"
 #include "microui.h"
+#include "renderer.h"
+#include "system_context.c"
 
 void idk_window(mu_Context *ctx){
     int screen_width = 800; 
@@ -32,12 +38,15 @@ void idk_window(mu_Context *ctx){
     }
 }
 
+systemContext ctx;
+
 int main(){
     pthread_t thread_pcap;
-    // TODO share buffer with worker thread
-    pthread_create(&thread_pcap, NULL, pcap_thread, NULL);
+
+    system_context_init(&ctx);
+    pthread_create(&thread_pcap, NULL, pcap_thread, (void*)&ctx);
     printf("Created pcap thread");
-    pthread_join(thread_pcap, NULL);
+    pthread_detach(thread_pcap);
 
     return 0;
 }

@@ -11,6 +11,7 @@
 #include "worker_thread.c"
 #include "dynamic_array.h"
 #include "functions.c"
+#include "system_context.c"
 
 #define LOG(id, fmt, ...) \
     fprintf(stderr, "[worker %d] " fmt "\n", (id), ##__VA_ARGS__)
@@ -42,7 +43,7 @@ typedef struct cb_args{
 } callback_args;
 
 struct worker* find_id(workers_array *workers, uint32_t target_id){
-    struct worker* ptr = hmgetp_null(workers, target_id);
+    struct worker* ptr = hmget(workers, target_id);
     return ptr;
 }
 
@@ -54,21 +55,29 @@ bool manage_id(
     struct workers_array *workers, 
     uint32_t target_id,
     uint32_t timeout,
-    function_params params
+    systemContext* ctx
 ) {
     if(hmlen(workers) >= MAXWORKERS)
         return false;
    
     struct worker* worker = find_id(workers, target_id);
     if(worker == NULL || worker->worker_data.status == DEAD){
-        if(worker->worker_data.status == DEAD)
+        if(worker != NULL)
             free(worker);
-        struct worker* temp = init_worker(target_id, timeout, params)
+        
+            function_params params = get_params(ctx, target_id);
+        struct worker* temp = init_worker(target_id, timeout, params, ctx);
         hmput(workers, target_id, temp);
+
+        // TODO idk about this lock, feels wrong
+        // TODO should the interface even be this exposed? Maybe i need a ctx create and kill functions
+        pthread_mutex_lock(&ctx->slots_lock);
+        hmput(ctx->slots, target_id, (workerMetrics){0});
+        pthread_mutex_unlock(&ctx->slots_lock);
     }
     return true;
 }
-bool push_to_worker_queue(struct worker *workers, struct in_packet pkt) {
+bool push_to_worker_queue(struct worker *workers, struct packet_data pkt) {
     int wid = pkt.mcu_id;
     struct worker* worker = find_id(workers, wid);
     if(worker == NULL || worker->worker_data.status == DEAD)
@@ -77,20 +86,28 @@ bool push_to_worker_queue(struct worker *workers, struct in_packet pkt) {
     return true;
 }
 bool remove_worker(
-    struct worker *workers, 
+    struct worker* workers, 
+    systemContext* ctx,
     int target_id
 ){
     struct worker* worker = find_id(workers, target_id);
     if(worker == NULL || worker->worker_data.status == DEAD)
         return false;
+
     kill_worker(worker);
     hmdel(workers, target_id);
+    
+    // TODO idk about this lock, feels wrong
+    pthread_mutex_lock(&ctx->slots_lock);
+    hmdel(ctx, target_id);
+    pthread_mutex_unlock(&ctx->slots_lock);
+    
     return 1;
 }
 
 void *pcap_thread(void *args){
-    // TODO change this when it gets implemented in main
-    workers_array* vec = args->warray; 
+    systemContext* ctx = (systemContext*)args;
+    workers_array* vec = NULL; 
     int sd = scp(socket(AF_INET, SOCK_DGRAM, 0));
     
     int opt = 1;
@@ -117,12 +134,12 @@ void *pcap_thread(void *args){
         ));
         buffer[n] = '\0';
     
-        struct in_packet pkt;
-        bzero(pkt, sizeof(struct in_packet));
+        struct packet_data pkt;
+        bzero(pkt, sizeof(struct packet_data));
         if(!parse_packet_data(buffer, n, &pkt))
             continue;
         // TODO change from default params
-        if(manage_id(vec, pkt.mcu_id, -1, default_params) 
+        if(manage_id(vec, pkt.mcu_id, -1, ctx) 
             && push_to_worker_queue(vec, pkt))
             LOG(-1, "Pushed %d to worker %d", pkt.x, pkt.mcu_id);
         else{ // TODO idk what to put here

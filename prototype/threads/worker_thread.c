@@ -31,10 +31,11 @@ struct worker_data{
     double avg_cur;
     double std_cur;
     struct queue fila;
+    systemContext *ctx;
+    function_params params;
 };
 struct worker{
     struct worker_data worker_data;
-    function_params params;
     pthread_t thread;
 };
 typedef (struct worker**) workers_array;
@@ -44,7 +45,8 @@ void *worker_loop(void* args);
 struct worker * init_worker(
         int id,
         int timeout,
-        function_params params
+        function_params params,
+        systemContext* ctx
     ){
     struct worker *worker = (struct worker*)malloc(sizeof(struct worker));
     bzero(worker, sizeof(struct worker));
@@ -54,7 +56,8 @@ struct worker * init_worker(
             .timeout = timeout < 0 ? DEFAULT_TIMEOUT : timeout,
             .status = ALIVE,
             .avg_cur = 0.0,
-            .std_cur = 0.0
+            .std_cur = 0.0,
+            .ctx = ctx
         },
         .params = params
     };
@@ -73,18 +76,18 @@ struct worker * init_worker(
 }
 
 void kill_worker(struct worker* worker){
-    pthread_kill(worker->thread, SIGTERM);
-    queue_destroy(&worker->worker_data.fila);
-    free(worker);
+    worker->worker_data.status = DEAD;
 }
 
 // TODO make the timeout logic more robust
 void *worker_loop(void* args){
-    struct worker_data *wdata = &args->worker_data;
-    function_params params = args->params;
+    struct worker_data *wdata = (struct worker_data*)args;
+    function_params params = wdata->params;
     struct queue *fila = &wdata->fila;
     int timeout = wdata->timeout;
+    systemContext* ctx = wdata->ctx;
     state_function st;
+    double alpha = 0.1;
 
     statefn_init(&st, params);
 
@@ -112,7 +115,9 @@ void *worker_loop(void* args){
     };
 
     for(;;){
-        char err;
+        if(wdata->status == DEAD)
+            break;
+        bool err;
         struct packet_data data;
         
         LOG(wdata->id, "Waiting on queue %p", (void *)fila);
@@ -124,20 +129,24 @@ void *worker_loop(void* args){
         }
         LOG(wdata->id, "Got %d", data);
         // TODO handle older data, maybe create a pq, but need to consider time
-        if(data.ts <= st->last_ts){
+        if(data.ts <= st.last_ts){
             LOG(wdata->id, "Data is older, dropping packet");
             continue;
         }
-        
-        // TODO update worker metrics
+
+        double* avg_cur = &wdata->worker_data.avg_cur;
+        double* avg_std = &wdata->worker_data.std_cur;
+        *avg_cur = *avg_cur*alpha + (1-alpha)*data.x;
+        *std_cur = *std_cur*alpha + (1-alpha)*fabs(data.x - *avg_cur);
+        // TODO update metrics for the global context
         evaluate_overcurrent_protection(&st, data.x, data.ts);
-        if(!(st->tripped50 || st->tripped51))
+        if(!(st.tripped50 || st.tripped51))
             continue;
         struct output_packet outp = {
             .mcu_id = data.mcu_id,
             .ts = data.ts,
-            .tripped50 = st->tripped50,
-            .tripped51 = st->tripped51
+            .tripped50 = st.tripped50,
+            .tripped51 = st.tripped51
         };
 
         int n = serialize_packet(buffer, sizeof(buffer), outp);
