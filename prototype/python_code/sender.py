@@ -11,8 +11,9 @@ sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 for i in range(10):
     msg = json.dumps({
         'id': i,
-        'current': 1/(1+math.exp(-rand.random())),
+        'current': rand.randint(20, 100),
         'ts': rand.randint(1,int(1e5))
     })
+    print(msg)
     sock.sendto(bytes(msg, 'utf-8'), (UDP_IP, UDP_PORT))
     # time.sleep(2)

@@ -21,6 +21,7 @@ int serialize_packet(char* buffer, size_t len, struct output_packet outp){
     return sz;
 }
 
+// TODO read from json instead of hardcoding on code
 bool parse_packet_data(
     const uint8_t *buffer,
     size_t len,
@@ -36,7 +37,7 @@ bool parse_packet_data(
         return false;
     }
 
-    cJSON *jmcu_id = cJSON_GetObjectItemCaseSensitive(json, "mcu_id");
+    cJSON *jmcu_id = cJSON_GetObjectItemCaseSensitive(json, "id");
     cJSON *jts = cJSON_GetObjectItemCaseSensitive(json, "ts");
     cJSON *jx = cJSON_GetObjectItemCaseSensitive(json, "current");
 

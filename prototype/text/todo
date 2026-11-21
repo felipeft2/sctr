@@ -1,10 +1,11 @@
 TODO:
 
     - Mark off all the todos scattered throught the code
-    - Revisit pcap and UDP broadcast logic
     - Make mockup tests
-    - Check if pcap is really the most appropriate (4th)
 
-    - Use jsonC for reading and sending packets (1st)
-    - Introduce the UI elements (3rd)
-    - Add the correct calculation for the workers (2nd)
+    - Use jsonC for config file
+        - Read configs for parameters 
+        - Read configs for fields in packet json
+    - Introduce the UI elements
+
+    - Add propper logging and time metrics

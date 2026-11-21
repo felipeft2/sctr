@@ -16,12 +16,11 @@ typedef unsigned char u_char;
 
 int scp_impl(int x, int line, const char* file);
 
-extern function_params default_params;
-
-typedef struct warray {
+struct warray {
     int key;
-    struct worker** value;
-} workers_array;
+    struct worker* value;
+};
+typedef struct warray* workers_array;
 typedef struct parray{
     int key;
     function_params value;

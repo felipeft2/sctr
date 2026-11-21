@@ -4,6 +4,17 @@
 
 #include "functions.h"
 
+function_params default_params = {
+    .params50 = {.pickup_current = 50},
+    .params51 = {
+        .pickup_current=10,
+        .alpha=0.02,
+        .k=0.14,
+        .k_reset=13.5,
+        .tmsetting=0.5
+    }
+};
+
 bool process_func50(
     current rms,
     function_params pr

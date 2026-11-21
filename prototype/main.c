@@ -1,5 +1,5 @@
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_main.h>
+// #include <SDL2/SDL.h>
+// #include <SDL2/SDL_main.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -7,8 +7,8 @@
 
 #include "pcap_thread.h"
 #include "worker_thread.h"
-#include "microui.h"
-#include "renderer.h"
+// #include "microui.h"
+// #include "renderer.h"
 #include "system_context.h"
 
 /*
@@ -62,12 +62,12 @@ mu_Context* initialize(){
 }
 */
 
-systemContext ctx;
-
-int main(int argv, char* argc[]){
+int main(int argc, char* argv[]){
     pthread_t thread_pcap;
+    systemContext ctx;
 
     system_context_init(&ctx);
+    
     pthread_create(&thread_pcap, NULL, pcap_thread, (void*)&ctx);
     printf("Created pcap thread");
     pthread_join(thread_pcap, NULL);

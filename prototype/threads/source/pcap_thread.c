@@ -24,7 +24,7 @@ int scp_impl(int x, int line, const char* file){
 }
 
 struct worker* find_id(workers_array *workers, uint32_t target_id){
-    struct worker* ptr = hmget(workers, target_id);
+    struct worker* ptr = hmget(*workers, target_id);
     return ptr;
 }
 
@@ -36,7 +36,7 @@ bool manage_id(
     uint32_t timeout,
     systemContext* ctx
 ) {
-    if(hmlen(workers) >= MAXWORKERS)
+    if(hmlen(*workers) >= MAXWORKERS)
         return false;
    
     struct worker* worker = find_id(workers, target_id);
@@ -44,9 +44,9 @@ bool manage_id(
         if(worker != NULL)
             free(worker);
         
-            function_params params = get_params(ctx, target_id);
+        function_params params = get_params(ctx, target_id);
         struct worker* temp = init_worker(target_id, timeout, params, ctx);
-        hmput(workers, target_id, temp);
+        hmput(*workers, target_id, temp);
 
         // TODO idk about this lock, feels wrong
         // TODO should the interface even be this exposed? Maybe i need a ctx create and kill functions
@@ -74,7 +74,7 @@ bool remove_worker(
         return false;
 
     kill_worker(worker);
-    hmdel(workers, target_id);
+    hmdel(*workers, target_id);
     
     // TODO idk about this lock, feels wrong
     pthread_mutex_lock(&ctx->slots_lock);
@@ -86,7 +86,7 @@ bool remove_worker(
 
 void *pcap_thread(void *args){
     systemContext* ctx = (systemContext*)args;
-    workers_array* vec = NULL; 
+    workers_array vec = NULL; 
     int sd = scp(socket(AF_INET, SOCK_DGRAM, 0));
     
     int opt = 1;
@@ -112,15 +112,17 @@ void *pcap_thread(void *args){
             (struct sockaddr*)&client_addr, &addr_len
         ));
         buffer[n] = '\0';
+        LOG(-1, "Got packet");
     
         struct packet_data pkt;
         bzero(&pkt, sizeof(struct packet_data));
         if(!parse_packet_data(buffer, n, &pkt))
             continue;
+        LOG(-1, "Managed to parse, got %d, %d, %lf", pkt.mcu_id, pkt.ts, pkt.x);
         // TODO change from default params
-        if(manage_id(vec, pkt.mcu_id, -1, ctx) 
-            && push_to_worker_queue(vec, pkt))
-            LOG(-1, "Pushed %d to worker %d", pkt.x, pkt.mcu_id);
+        if(manage_id(&vec, pkt.mcu_id, -1, ctx) 
+            && push_to_worker_queue(&vec, pkt))
+            LOG(-1, "Pushed %lf to worker %d", pkt.x, pkt.mcu_id);
         else{ // TODO idk what to put here
         }
     }

@@ -28,7 +28,8 @@ struct worker * init_worker(
             .std_cur = 0.0,
             .ctx = ctx,
             .params = params
-        }
+        },
+        .thread = 0
     };
     queue_init(&worker->worker_data.fila, QUEUE_TAM);
     int rc = pthread_create(
@@ -96,7 +97,7 @@ void *worker_loop(void* args){
             LOG(wdata->id, "Found some error, killing thread");
             break;
         }
-        LOG(wdata->id, "Got %d", data);
+        LOG(wdata->id, "Got mcu=%d, ts=%d, x=%lf", data.mcu_id, data.ts, data.x);
         // TODO handle older data, maybe create a pq, but need to consider time
         if(data.ts <= st.last_ts){
             LOG(wdata->id, "Data is older, dropping packet");
@@ -130,7 +131,13 @@ void *worker_loop(void* args){
         LOG(wdata->id, "Echoed %s", buffer);
         // LOG(wid->id, "dequeued val=%d, sent %zd bytes", data, res);
     }
-    wdata->status = DEAD;
+    // TODO make it so this loop frees the worker itself
+    // TODO should also free it's own entry in ctx, maybe do it so pcap scans every x seconds and clear those
     queue_destroy(&wdata->fila);
     close(sd);
+    // TODO in a very special case pcap could free this before this thread
+    // returns
+    wdata->status = DEAD;
+
+    return NULL;
 }
