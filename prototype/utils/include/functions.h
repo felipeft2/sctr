@@ -1,16 +1,16 @@
-#ifndef PARAMS_H
-#define PARAMS_H
+#ifndef FUNCTIONS_H
+#define FUNCTIONS_H
 
 #include <stdint.h>
 #include <stdbool.h>
 #include <math.h>
 
+#include "common.h"
+
 #define EPS 1e-6
 #define TIMESTAMP_TO_SEC 1.0
-#define DT_LIM 120
+#define DT_LIM 40
 
-typedef int32_t timestamp;
-typedef double current;
 typedef double tms;
 typedef double accumulator;
 

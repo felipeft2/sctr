@@ -94,8 +94,11 @@ void evaluate_overcurrent_protection(
 
     uint32_t dt = (uint32_t)now - (uint32_t)st->last_ts;
     st->last_ts = now;
-    if (dt == 0 || dt > DT_LIM)
+    if (dt == 0 || dt > DT_LIM) {
+        // No 51 decision for this sample: don't keep reporting the previous one.
+        st->tripped51 = false;
         return;
+    }
     double dt_sec = (double)dt * TIMESTAMP_TO_SEC;
     
     st->tripped51 = process_func51(rms, st->params, dt_sec, &st->acc);

@@ -2,24 +2,30 @@
 #define SYSTEM_CONTEXT_H
 
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <time.h>
 
+#include "common.h"
 #include "functions.h"
 
-// TODO leave this in another place that is shared(main is the best candidate)
-#define MAXWORKERS 128
 #define EMPTY_SLOT_ID -1
 
+// Per-worker values published by the worker for the UI.
+// Read and written only under systemContext.slots_lock.
 typedef struct wmetrics{
-    uint32_t last_ts;
+    bool alive;
+    uint64_t packets;
+    timestamp last_ts;
+    time_t last_seen;       // wall clock, for "seconds since last packet"
     double avg_cur;
-    double std_cur;
+    double mad_cur;         // mean absolute deviation around avg_cur
     double acc_51;
     bool tripped50;
-    uint32_t ts_trip50;
+    timestamp ts_trip50;
     bool tripped51;
-    uint32_t ts_trip51;
+    timestamp ts_trip51;
 } workerMetrics;
 
 typedef struct wslot {
@@ -28,7 +34,20 @@ typedef struct wslot {
 } workerSlot;
 
 typedef struct sctx{
-    workerSlot* slots;
+    atomic_bool running;
+    time_t start_time;
+
+    // Global counters, updated lock-free.
+    atomic_uint_fast64_t pkts_rx;
+    atomic_uint_fast64_t parse_err;
+    atomic_uint_fast64_t pkts_old;      // dropped by a worker: ts not newer
+    atomic_uint_fast64_t pkts_rejected; // no worker could take it
+    atomic_uint_fast64_t queue_drops;   // overwritten in a full queue
+    atomic_uint_fast64_t trips50;       // rising edges
+    atomic_uint_fast64_t trips51;
+    atomic_int active_workers;
+
+    workerSlot* slots;                  // stb_ds hashmap, keyed by MCU id
     struct params_aray{
         int id;
         function_params params;
@@ -38,6 +57,7 @@ typedef struct sctx{
 } systemContext;
 
 void system_context_init(systemContext* ctx);
+void system_context_destroy(systemContext* ctx);
 function_params get_params(systemContext* ctx, int wid);
 
 #endif

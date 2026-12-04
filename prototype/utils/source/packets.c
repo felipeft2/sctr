@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <math.h>
 #include <cJSON.h>
 
 #include "packets.h"
@@ -14,49 +15,55 @@ int serialize_packet(char* buffer, size_t len, struct output_packet outp){
     "    \"result51\": %d\n"
     "}";
     int sz = snprintf(
-        buffer, len, json_format, 
-        outp.mcu_id, outp.ts, 
+        buffer, len, json_format,
+        outp.mcu_id, outp.ts,
         outp.tripped50, outp.tripped51
     );
+    // snprintf returns the length it *wanted* to write; a caller that sends
+    // that many bytes would read past the buffer.
+    if(sz < 0 || (size_t)sz >= len)
+        return -1;
     return sz;
 }
 
-// TODO read from json instead of hardcoding on code
+static bool get_int32(const cJSON* item, int32_t* out){
+    if(!cJSON_IsNumber(item))
+        return false;
+    double v = item->valuedouble;
+    if(!isfinite(v) || v != floor(v) || v < INT32_MIN || v > INT32_MAX)
+        return false;
+    *out = (int32_t)v;
+    return true;
+}
+
+// TODO read field names from a config file instead of hardcoding them
 bool parse_packet_data(
-    const uint8_t *buffer,
+    const char *buffer,
     size_t len,
     struct packet_data *pkt
 ) {
-    cJSON *json = cJSON_Parse((const char *)buffer);
-
-    if (json == NULL) {
-        const char *error_ptr = cJSON_GetErrorPtr();
-        if (error_ptr)
-            printf("Error: %s\n", error_ptr);
-
+    cJSON *json = cJSON_ParseWithLength(buffer, len);
+    if (json == NULL)
         return false;
+
+    const cJSON *jmcu_id = cJSON_GetObjectItemCaseSensitive(json, "id");
+    const cJSON *jts = cJSON_GetObjectItemCaseSensitive(json, "ts");
+    const cJSON *jx = cJSON_GetObjectItemCaseSensitive(json, "current");
+
+    int32_t mcu_id, ts;
+    bool ok = get_int32(jmcu_id, &mcu_id)
+        && get_int32(jts, &ts)
+        && cJSON_IsNumber(jx)
+        && isfinite(jx->valuedouble);
+
+    if (ok) {
+        *pkt = (struct packet_data){
+            .x = jx->valuedouble,
+            .mcu_id = mcu_id,
+            .ts = ts
+        };
     }
 
-    cJSON *jmcu_id = cJSON_GetObjectItemCaseSensitive(json, "id");
-    cJSON *jts = cJSON_GetObjectItemCaseSensitive(json, "ts");
-    cJSON *jx = cJSON_GetObjectItemCaseSensitive(json, "current");
-
-    double x = cJSON_GetNumberValue(jx);
-    int ts = 0, mcu_id = 0;
-
-    if (cJSON_IsNumber(jmcu_id))
-        mcu_id = jmcu_id->valueint;
-
-    if (cJSON_IsNumber(jts))
-        ts = jts->valueint;
-
-    *pkt = (struct packet_data){
-        .x = x,
-        .mcu_id = mcu_id,
-        .ts = ts
-    };
-
     cJSON_Delete(json);
-
-    return true;
+    return ok;
 }

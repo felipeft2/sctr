@@ -1,12 +1,12 @@
 #ifndef PACKETS_H
-#define PACKETS_H 
+#define PACKETS_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
-#include <cJSON.h>
 
-typedef int32_t timestamp;
-typedef double current; // cast to float
+#include "common.h"
+
 struct packet_data{
     int32_t mcu_id;
     timestamp ts;
@@ -20,7 +20,9 @@ struct output_packet{
     bool tripped51;
 };
 
+// Returns the number of bytes written, or -1 if the output did not fit.
 int serialize_packet(char* buffer, size_t len, struct output_packet outp);
-bool parse_packet_data(const uint8_t *buffer,size_t len,struct packet_data *pkt);
+// Returns false unless "id", "ts" and "current" are all present and valid.
+bool parse_packet_data(const char *buffer,size_t len,struct packet_data *pkt);
 
 #endif

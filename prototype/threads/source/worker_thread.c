@@ -5,11 +5,16 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <string.h>
+#include <time.h>
 
+#include "dynamic_array.h"
 #include "system_context.h"
 #include "concurrent_queue.h"
 #include "functions.h"
 #include "worker_thread.h"
+
+// Weight of the *new* sample in the running average.
+#define EMA_ALPHA 0.1
 
 struct worker * init_worker(
         int id,
@@ -17,99 +22,141 @@ struct worker * init_worker(
         function_params params,
         systemContext* ctx
     ){
-    struct worker *worker = (struct worker*)malloc(sizeof(struct worker));
-    bzero(worker, sizeof(struct worker));
+    struct worker *worker = malloc(sizeof(struct worker));
+    if(worker == NULL){
+        LOGW(id, "malloc failed");
+        return NULL;
+    }
     *worker = (struct worker){
         .worker_data = (struct worker_data){
             .id = id,
-            .timeout = timeout < 0 ? DEFAULT_TIMEOUT : timeout,
-            .status = ALIVE,
-            .avg_cur = 0.0,
-            .std_cur = 0.0,
+            .timeout = timeout > 0 ? timeout : WORKER_IDLE_TIMEOUT_SEC,
             .ctx = ctx,
             .params = params
         },
         .thread = 0
     };
-    queue_init(&worker->worker_data.fila, QUEUE_TAM);
+    atomic_init(&worker->worker_data.status, ALIVE);
+    if(queue_init(&worker->worker_data.fila, QUEUE_TAM) != 0){
+        LOGW(id, "queue_init failed");
+        free(worker);
+        return NULL;
+    }
+    // Joinable on purpose: destroy_worker joins before freeing, so the thread
+    // can never touch worker_data after it is freed.
     int rc = pthread_create(
-        &worker->thread, NULL, 
+        &worker->thread, NULL,
         worker_loop, (void*)&worker->worker_data
     );
-    // TODO check this VERY carrefully
-    pthread_detach(worker->thread);
     if(rc != 0){
-        perror("pthread_create failed");
-        exit(1);
+        LOGW(id, "pthread_create failed: %s", strerror(rc));
+        queue_destroy(&worker->worker_data.fila);
+        free(worker);
+        return NULL;
     }
+    atomic_fetch_add(&ctx->active_workers, 1);
     return worker;
 }
 
-void kill_worker(struct worker* worker){
-    worker->worker_data.status = DEAD;
+bool worker_is_dead(struct worker* worker){
+    return atomic_load_explicit(&worker->worker_data.status, memory_order_acquire) == DEAD;
 }
 
-// TODO make the timeout logic more robust
+void destroy_worker(struct worker* worker){
+    queue_close(&worker->worker_data.fila);
+    pthread_join(worker->thread, NULL);
+    queue_destroy(&worker->worker_data.fila);
+    atomic_fetch_sub(&worker->worker_data.ctx->active_workers, 1);
+    free(worker);
+}
+
+static void publish_metrics(
+    systemContext* ctx, int id, const state_function* st,
+    double avg, double mad, timestamp ts
+){
+    pthread_mutex_lock(&ctx->slots_lock);
+    workerSlot* slot = hmgetp_null(ctx->slots, id);
+    if(slot){
+        workerMetrics* m = &slot->value;
+        m->alive = true;
+        m->packets++;
+        m->last_ts = ts;
+        m->last_seen = time(NULL);
+        m->avg_cur = avg;
+        m->mad_cur = mad;
+        m->acc_51 = st->acc;
+        if(st->tripped50 && !m->tripped50) m->ts_trip50 = ts;
+        if(st->tripped51 && !m->tripped51) m->ts_trip51 = ts;
+        m->tripped50 = st->tripped50;
+        m->tripped51 = st->tripped51;
+    }
+    pthread_mutex_unlock(&ctx->slots_lock);
+}
+
+static int open_broadcast_socket(struct sockaddr_in* sin){
+    int sd = socket(AF_INET, SOCK_DGRAM, 0);
+    if(sd < 0)
+        return -1;
+    int broadcast = 1;
+    setsockopt(sd, SOL_SOCKET, SO_BROADCAST, &broadcast, sizeof(broadcast));
+    *sin = (struct sockaddr_in){
+        .sin_family = AF_INET,
+        .sin_port = htons(BROADCAST_PORT),
+        .sin_addr.s_addr = htonl(INADDR_BROADCAST)
+    };
+    return sd;
+}
+
 void *worker_loop(void* args){
     struct worker_data *wdata = (struct worker_data*)args;
-    function_params params = wdata->params;
     struct queue *fila = &wdata->fila;
-    int timeout = wdata->timeout;
     systemContext* ctx = wdata->ctx;
     state_function st;
-    double alpha = 0.1;
-
-    statefn_init(&st, params);
-
-    int sd, broadcast = 1;
-    struct sockaddr_in sin;
+    double avg_cur = 0.0, mad_cur = 0.0;
+    bool first = true;
     char buffer[TAM];
+    struct sockaddr_in sin;
 
-    LOG(wdata->id, "Started worker");
+    statefn_init(&st, wdata->params);
+    LOGW(wdata->id, "Started worker");
 
-    sd = socket(AF_INET, SOCK_DGRAM, 0);
+    int sd = open_broadcast_socket(&sin);
     if(sd < 0){
-        perror("Socket error");
-        exit(1);
+        // Don't take the whole relay down: this worker exits and the pcap
+        // thread reaps it and tries again on the next packet.
+        perror("worker socket");
+        queue_close(fila);
+        goto out;
     }
-    bzero(buffer, sizeof(buffer));
-    bzero(&sin, sizeof(sin));
-    setsockopt(
-        sd, SOL_SOCKET, SO_BROADCAST,
-        &broadcast, sizeof(broadcast)
-    );
-    sin = (struct sockaddr_in){
-        .sin_family = AF_INET,
-        .sin_port = htons(8080),
-        .sin_addr.s_addr = INADDR_BROADCAST// inet_addr("192.168.1.255")
-    };
 
     for(;;){
-        if(wdata->status == DEAD)
-            break;
         bool err;
-        struct packet_data data;
-
-        LOG(wdata->id, "Waiting on queue %p", (void *)fila);
-
-        data = dequeue(fila, timeout, &err);
+        struct packet_data data = dequeue(fila, wdata->timeout, &err);
         if(err){
-            LOG(wdata->id, "Found some error, killing thread");
+            LOGW(wdata->id, "Idle for %ds or closed, exiting", wdata->timeout);
             break;
         }
-        LOG(wdata->id, "Got mcu=%d, ts=%d, x=%lf", data.mcu_id, data.ts, data.x);
-        // TODO handle older data, maybe create a pq, but need to consider time
-        if(data.ts <= st.last_ts){
-            LOG(wdata->id, "Data is older, dropping packet");
+        LOGW(wdata->id, "Got mcu=%d, ts=%d, x=%lf", data.mcu_id, data.ts, data.x);
+        // TODO handle out-of-order data (e.g. a small reorder buffer)
+        if(st.initialized && data.ts <= st.last_ts){
+            LOGW(wdata->id, "Data is older, dropping packet");
+            atomic_fetch_add(&ctx->pkts_old, 1);
             continue;
         }
 
-        double* avg_cur = &wdata->avg_cur;
-        double* std_cur = &wdata->std_cur;
-        *avg_cur = *avg_cur*alpha + (1-alpha)*data.x;
-        *std_cur = *std_cur*alpha + (1-alpha)*fabs(data.x - *avg_cur);
-        // TODO update metrics for the global context
+        if(first){
+            avg_cur = data.x;
+            first = false;
+        }
+        avg_cur += EMA_ALPHA * (data.x - avg_cur);
+        mad_cur += EMA_ALPHA * (fabs(data.x - avg_cur) - mad_cur);
+
+        bool was50 = st.tripped50, was51 = st.tripped51;
         evaluate_overcurrent_protection(&st, data.x, data.ts);
+        if(st.tripped50 && !was50) atomic_fetch_add(&ctx->trips50, 1);
+        if(st.tripped51 && !was51) atomic_fetch_add(&ctx->trips51, 1);
+        publish_metrics(ctx, wdata->id, &st, avg_cur, mad_cur, data.ts);
+
         if(!(st.tripped50 || st.tripped51))
             continue;
         struct output_packet outp = {
@@ -120,24 +167,25 @@ void *worker_loop(void* args){
         };
 
         int n = serialize_packet(buffer, sizeof(buffer), outp);
-        ssize_t res = sendto(
-            sd, buffer, n, 0,
-            (struct sockaddr*)&sin, sizeof(sin)
-        );
-        if(res < 0){
-            perror("sendto error");
-            exit(1);
+        if(n < 0){
+            LOGW(wdata->id, "Output packet too large, not sent");
+            continue;
         }
-        LOG(wdata->id, "Echoed %s", buffer);
-        // LOG(wid->id, "dequeued val=%d, sent %zd bytes", data, res);
+        if(sendto(sd, buffer, n, 0, (struct sockaddr*)&sin, sizeof(sin)) < 0){
+            perror("sendto");
+            continue;
+        }
+        LOGW(wdata->id, "Echoed %s", buffer);
     }
-    // TODO make it so this loop frees the worker itself
-    // TODO should also free it's own entry in ctx, maybe do it so pcap scans every x seconds and clear those
-    queue_destroy(&wdata->fila);
     close(sd);
-    // TODO in a very special case pcap could free this before this thread
-    // returns
-    wdata->status = DEAD;
 
+out:
+    pthread_mutex_lock(&ctx->slots_lock);
+    workerSlot* slot = hmgetp_null(ctx->slots, wdata->id);
+    if(slot) slot->value.alive = false;
+    pthread_mutex_unlock(&ctx->slots_lock);
+
+    // Last access to wdata. The pcap thread joins before freeing it.
+    atomic_store_explicit(&wdata->status, DEAD, memory_order_release);
     return NULL;
 }

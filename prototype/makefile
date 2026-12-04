@@ -1,51 +1,65 @@
-CC=gcc
-CFLAGS=-g -Wall -Wextra -D_GNU_SOURCE
+CC      = gcc
+CFLAGS  = -g -Wall -Wextra -std=gnu17 -D_GNU_SOURCE
+LDFLAGS =
+LIBS    = -lpthread -lm
+
+# make UI=1  -> build with the microui/SDL2 status window
+UI ?= 1
+
 INCLUDES = -I. \
     -I./data_structures/include/ \
     -I./threads/include/ \
     -I./utils/include/ \
     -I./cjson/
-    # -I./microui/include 
 
-DEFINES=-DSTB_DS_IMPLEMENTATION
-LIBS=-lpthread -lm # -lSDL2main -lSDL2 -lGL
-
-SDL=$(shell sdl2-config --cflags --libs)
-
-WARNING=-Wall -W
-
-# CFLAGS += $(shell pkg-config --cflags json-c)
-# LDFLAGS += $(shell pkg-config --libs json-c)
-
-# $(wildcard microui/source/*.c) 
 SRC := main.c \
        cjson/cJSON.c \
        $(wildcard threads/source/*.c) \
        $(wildcard utils/source/*.c) \
        $(wildcard data_structures/source/*.c)
-SRC_DEBUG := main.c \
+
+ifeq ($(UI),1)
+    SRC      += $(wildcard microui/source/*.c) $(wildcard ui/source/*.c)
+    INCLUDES += -I./microui/include/ -I./ui/include/
+    CFLAGS   += -DSCTR_UI $(shell sdl2-config --cflags)
+    LIBS     += $(shell sdl2-config --libs) -lGL
+endif
+
+# Our own sources only (no vendored cJSON/microui) for clang-tidy.
+LINT_SRC := main.c \
        $(wildcard threads/source/*.c) \
        $(wildcard utils/source/*.c) \
-       data_structures/concurrent_queue.c
-BUILD_DIR=./binaries
-TARGET=$(BUILD_DIR)/main.exe
+       $(wildcard data_structures/source/*.c)
 
-.PHONY: all compile run clean
+BUILD_DIR = ./binaries
+TARGET    = $(BUILD_DIR)/main.exe
+
+.PHONY: all compile run test tsan asan clean
 
 all: compile
 
-# clang-tidy main.c -- -lpcap
-# clang-tidy spoof.c -- -lpcap
-
 compile:
 	mkdir -p $(BUILD_DIR)
-	$(CC) $(SRC) $(INCLUDES) $(CFLAGS) $(SDL) $(LDFLAGS) $(DEFINES) $(WARNING) $(LIBS) -o $(TARGET)
+	$(CC) $(SRC) $(INCLUDES) $(CFLAGS) $(LDFLAGS) $(LIBS) -o $(TARGET)
 
+# No sudo: ports 5000/8080 are unprivileged and broadcast needs no root.
 run: compile
-	sudo $(TARGET)
+	$(TARGET) 2> ./text/err.txt
+
+# Sanitizer builds. Run them the same way as `run` and read text/err.txt.
+tsan: CFLAGS += -O1 -fsanitize=thread
+tsan: LDFLAGS += -fsanitize=thread
+tsan: compile
+
+asan: CFLAGS += -O1 -fsanitize=address,undefined -fno-omit-frame-pointer
+asan: LDFLAGS += -fsanitize=address,undefined
+asan: compile
 
 test:
-	@for c in $(SRC_DEBUG); do \
+	@for c in $(LINT_SRC); do \
 		echo "Checking $$c..."; \
-		clang-tidy $$c -- -std=c11 $(CFLAGS) $(INCLUDES) $(DEFINES) $(SDL); \
+		clang-tidy $$c -- $(CFLAGS) $(INCLUDES); \
 	done
+
+clean:
+	rm -f $(TARGET)
