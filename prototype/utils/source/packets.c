@@ -12,7 +12,7 @@ int serialize_packet(char* buffer, size_t len, struct output_packet outp){
     // meaning (state of each function) for consumers of the first format.
     int sz = snprintf(
         buffer, len,
-        "{\"type\":\"protection_event\",\"mcu_id\":%d,\"ts\":%" PRId64 ","
+        "{\"tipo\":\"protection_event\",\"mcu_id\":%d,\"ts\":%" PRId64 ","
         "\"function\":%d,\"event\":\"%s\",\"trip\":%s,"
         "\"result50\":%d,\"result51\":%d,\"current\":%.6g,\"seq\":%" PRIu32 "}",
         outp.mcu_id, (int64_t)outp.ts,
