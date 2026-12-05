@@ -5,6 +5,7 @@
 #include <sys/socket.h>
 #include <string.h>
 #include <errno.h>
+#include <inttypes.h>
 #include <time.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -114,7 +115,18 @@ static int open_listen_socket(void){
         return -1;
     }
     int opt = 1;
+    // Lets modules 3 and 4 bind the same port on the same host and receive
+    // module 1's broadcast measurements too.
     setsockopt(sd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    // Merging units are time-synchronised, so every IED sends in the same
+    // instant: a burst of up to MAXWORKERS packets every period. A larger
+    // buffer absorbs it; the kernel caps the request at net.core.rmem_max.
+    int rcvbuf = RECV_BUFFER_BYTES;
+    if(setsockopt(sd, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof(rcvbuf)) < 0)
+        perror("setsockopt SO_RCVBUF");
+    socklen_t optlen = sizeof(rcvbuf);
+    if(getsockopt(sd, SOL_SOCKET, SO_RCVBUF, &rcvbuf, &optlen) == 0)
+        LOGP("Receive buffer %d bytes", rcvbuf);
     // A receive timeout lets the loop notice shutdown and reap idle workers.
     struct timeval tv = {
         .tv_sec = RECV_TIMEOUT_MS / 1000,
@@ -175,13 +187,21 @@ void *pcap_thread(void *args){
             LOGP("Rejected malformed packet: %.*s", (int)(n > 80 ? 80 : n), buffer);
             continue;
         }
-        LOGP("Parsed mcu=%d ts=%d x=%lf", pkt.mcu_id, pkt.ts, pkt.x);
+        LOGPV("Parsed mcu=%d ts=%" PRId64 " x=%lf", pkt.mcu_id, pkt.ts, pkt.x);
         if(!dispatch(&vec, pkt, ctx))
             atomic_fetch_add(&ctx->pkts_rejected, 1);
     }
 
     LOGP("Shutting down, stopping %d workers", (int)hmlen(vec));
     reap_all_workers(&vec);
+    // One machine-readable line; the integration tests parse it.
+    LOGP("STATS rx=%" PRIuFAST64 " parse_err=%" PRIuFAST64 " old=%" PRIuFAST64
+         " rejected=%" PRIuFAST64 " queue_drops=%" PRIuFAST64
+         " trips50=%" PRIuFAST64 " trips51=%" PRIuFAST64,
+         atomic_load(&ctx->pkts_rx), atomic_load(&ctx->parse_err),
+         atomic_load(&ctx->pkts_old), atomic_load(&ctx->pkts_rejected),
+         atomic_load(&ctx->queue_drops), atomic_load(&ctx->trips50),
+         atomic_load(&ctx->trips51));
     close(sd);
     return NULL;
 }

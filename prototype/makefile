@@ -18,6 +18,14 @@ SRC := main.c \
        $(wildcard utils/source/*.c) \
        $(wildcard data_structures/source/*.c)
 
+# make VERBOSE=1 -> log every packet (slow: one stderr write per packet)
+# Extra -D flags, e.g. make DEFS=-DWORKER_IDLE_TIMEOUT_SEC=1
+CFLAGS += $(DEFS)
+
+ifeq ($(VERBOSE),1)
+    CFLAGS += -DSCTR_VERBOSE
+endif
+
 ifeq ($(UI),1)
     SRC      += $(wildcard microui/source/*.c) $(wildcard ui/source/*.c)
     INCLUDES += -I./microui/include/ -I./ui/include/
@@ -34,7 +42,7 @@ LINT_SRC := main.c \
 BUILD_DIR = ./binaries
 TARGET    = $(BUILD_DIR)/main.exe
 
-.PHONY: all compile run test tsan asan clean
+.PHONY: all compile run test itest itest-quick itest-tsan itest-asan tsan asan clean
 
 all: compile
 
@@ -61,5 +69,34 @@ test:
 		clang-tidy $$c -- $(CFLAGS) $(INCLUDES); \
 	done
 
+# Integration tests: mock IEDs (module 1b) and mock monitor/actuator
+# (modules 3 and 6) talk to a headless relay over real UDP sockets.
+# The relay is built separately so the UI build in TARGET is left alone.
+ITEST_BIN = $(BUILD_DIR)/relay_itest.exe
+
+# The test build broadcasts its events on loopback only (127.255.255.255),
+# so running the suite puts nothing on the LAN.
+ITEST_DEFS = DEFS="-DBROADCAST_ADDR='\"127.255.255.255\"'"
+
+itest:
+	$(MAKE) compile UI=0 TARGET=$(ITEST_BIN) $(ITEST_DEFS)
+	python3 python_code/test_relay.py --binary $(ITEST_BIN)
+
+# Same suite without the slow real-time and stress scenarios.
+itest-quick:
+	$(MAKE) compile UI=0 TARGET=$(ITEST_BIN) $(ITEST_DEFS)
+	python3 python_code/test_relay.py --binary $(ITEST_BIN) --quick
+
+# The suite against sanitizer builds; any sanitizer report fails the test.
+# TSan is run with ASLR off: on recent kernels (vm.mmap_rnd_bits = 32) it
+# aborts with "unexpected memory mapping" otherwise.
+itest-tsan:
+	$(MAKE) tsan UI=0 TARGET=$(ITEST_BIN) $(ITEST_DEFS)
+	python3 python_code/test_relay.py --binary $(ITEST_BIN) --wrapper "setarch $$(uname -m) -R"
+
+itest-asan:
+	$(MAKE) asan UI=0 TARGET=$(ITEST_BIN) $(ITEST_DEFS)
+	python3 python_code/test_relay.py --binary $(ITEST_BIN)
+
 clean:
-	rm -f $(TARGET)
+	rm -f $(TARGET) $(ITEST_BIN)

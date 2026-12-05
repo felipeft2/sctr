@@ -13,11 +13,20 @@ struct packet_data{
     current x;
 };
 
+enum prot_function { FUNC_50 = 50, FUNC_51 = 51 };
+enum prot_event { EVENT_END = 0, EVENT_START = 1 };
+
+// One protection event: function `function` of IED `mcu_id` started or
+// ended at sample `ts`. Sent once per edge (module 2 requirements c and d).
 struct output_packet{
     int mcu_id;
-    int ts;
-    bool tripped50;
+    timestamp ts;
+    enum prot_function function;
+    enum prot_event event;
+    bool tripped50;             // state of both functions after this event
     bool tripped51;
+    current x;                  // the measurement that caused the event
+    uint32_t seq;               // per-IED event counter, to spot lost events
 };
 
 // Returns the number of bytes written, or -1 if the output did not fit.

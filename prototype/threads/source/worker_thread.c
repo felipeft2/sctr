@@ -1,3 +1,7 @@
+#include <arpa/inet.h>
+#include <errno.h>
+#include <inttypes.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <pthread.h>
@@ -102,9 +106,44 @@ static int open_broadcast_socket(struct sockaddr_in* sin){
     *sin = (struct sockaddr_in){
         .sin_family = AF_INET,
         .sin_port = htons(BROADCAST_PORT),
-        .sin_addr.s_addr = htonl(INADDR_BROADCAST)
     };
+    if(inet_pton(AF_INET, BROADCAST_ADDR, &sin->sin_addr) != 1){
+        fprintf(stderr, "Bad BROADCAST_ADDR \"%s\"\n", BROADCAST_ADDR);
+        close(sd);
+        return -1;
+    }
     return sd;
+}
+
+// One packet per edge: "start" when a function trips, "end" when it clears
+// (module 2 requirements c and d). Errors are logged; the worker carries on.
+static void send_event(
+    int sd, const struct sockaddr_in* sin, int id,
+    const state_function* st, enum prot_function function,
+    struct packet_data data, uint32_t* seq
+){
+    bool now = function == FUNC_50 ? st->tripped50 : st->tripped51;
+    struct output_packet outp = {
+        .mcu_id = data.mcu_id,
+        .ts = data.ts,
+        .function = function,
+        .event = now ? EVENT_START : EVENT_END,
+        .tripped50 = st->tripped50,
+        .tripped51 = st->tripped51,
+        .x = data.x,
+        .seq = (*seq)++
+    };
+    char buffer[TAM];
+    int n = serialize_packet(buffer, sizeof(buffer), outp);
+    if(n < 0){
+        LOGW(id, "Output packet too large, not sent");
+        return;
+    }
+    if(sendto(sd, buffer, (size_t)n, 0, (const struct sockaddr*)sin, sizeof(*sin)) < 0){
+        LOGW(id, "sendto: %s", strerror(errno));
+        return;
+    }
+    LOGW(id, "Sent %s", buffer);
 }
 
 void *worker_loop(void* args){
@@ -114,7 +153,7 @@ void *worker_loop(void* args){
     state_function st;
     double avg_cur = 0.0, mad_cur = 0.0;
     bool first = true;
-    char buffer[TAM];
+    uint32_t seq = 0;
     struct sockaddr_in sin;
 
     statefn_init(&st, wdata->params);
@@ -136,10 +175,10 @@ void *worker_loop(void* args){
             LOGW(wdata->id, "Idle for %ds or closed, exiting", wdata->timeout);
             break;
         }
-        LOGW(wdata->id, "Got mcu=%d, ts=%d, x=%lf", data.mcu_id, data.ts, data.x);
+        LOGWV(wdata->id, "Got mcu=%d, ts=%" PRId64 ", x=%lf", data.mcu_id, data.ts, data.x);
         // TODO handle out-of-order data (e.g. a small reorder buffer)
         if(st.initialized && data.ts <= st.last_ts){
-            LOGW(wdata->id, "Data is older, dropping packet");
+            LOGWV(wdata->id, "Data is older, dropping packet");
             atomic_fetch_add(&ctx->pkts_old, 1);
             continue;
         }
@@ -155,27 +194,15 @@ void *worker_loop(void* args){
         evaluate_overcurrent_protection(&st, data.x, data.ts);
         if(st.tripped50 && !was50) atomic_fetch_add(&ctx->trips50, 1);
         if(st.tripped51 && !was51) atomic_fetch_add(&ctx->trips51, 1);
+
+        // Send before publishing metrics: the event is the time-critical
+        // output (module 6 has a 10 ms budget), the UI can wait.
+        if(st.tripped50 != was50)
+            send_event(sd, &sin, wdata->id, &st, FUNC_50, data, &seq);
+        if(st.tripped51 != was51)
+            send_event(sd, &sin, wdata->id, &st, FUNC_51, data, &seq);
+
         publish_metrics(ctx, wdata->id, &st, avg_cur, mad_cur, data.ts);
-
-        if(!(st.tripped50 || st.tripped51))
-            continue;
-        struct output_packet outp = {
-            .mcu_id = data.mcu_id,
-            .ts = data.ts,
-            .tripped50 = st.tripped50,
-            .tripped51 = st.tripped51
-        };
-
-        int n = serialize_packet(buffer, sizeof(buffer), outp);
-        if(n < 0){
-            LOGW(wdata->id, "Output packet too large, not sent");
-            continue;
-        }
-        if(sendto(sd, buffer, n, 0, (struct sockaddr*)&sin, sizeof(sin)) < 0){
-            perror("sendto");
-            continue;
-        }
-        LOGW(wdata->id, "Echoed %s", buffer);
     }
     close(sd);
 

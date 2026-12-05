@@ -8,8 +8,13 @@
 #include "common.h"
 
 #define EPS 1e-6
-#define TIMESTAMP_TO_SEC 1.0
-#define DT_LIM 40
+// Packet timestamps are milliseconds. Module 1 sends at least every 10 ms,
+// so whole seconds would make most packets look "not newer" and be dropped.
+#define TIMESTAMP_TO_SEC 1e-3
+// Largest gap between two samples (in timestamp units, so ms) that the 51
+// function integrates over. A longer gap means the IED stopped reporting:
+// the 51 accumulator is reset, as it would be if the worker restarted.
+#define DT_LIM 2000
 
 typedef double tms;
 typedef double accumulator;
@@ -17,6 +22,10 @@ typedef double accumulator;
 typedef struct fparams {
     struct params50 {
         current pickup_current;
+        // A tripped 50 clears only once rms < dropout_ratio * pickup.
+        // Without this hysteresis a current hovering at the pickup value
+        // would raise a start/end event pair on almost every sample.
+        double dropout_ratio;
     } params50;
     struct params51{
         tms tmsetting;
@@ -38,7 +47,7 @@ typedef struct stfunc {
 
 void statefn_init(state_function* st,function_params params);
 void evaluate_overcurrent_protection(state_function* st,current rms,timestamp now);
-bool process_func50(current rms,function_params pr);
+bool process_func50(current rms,function_params pr,bool was_tripped);
 bool process_func51(current rms,function_params pr,double dt_sec,accumulator* acc);
 
 #endif

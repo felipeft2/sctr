@@ -1,3 +1,4 @@
+#include <inttypes.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -125,9 +126,9 @@ static void workers_window(mu_Context* ui, const metrics_row* rows, int n){
         lamp(ui, r->m.tripped50 ? "TRIP" : "ok", r->m.tripped50 ? COLOR_TRIP : COLOR_OK);
         lamp(ui, r->m.tripped51 ? "TRIP" : "ok", r->m.tripped51 ? COLOR_TRIP : COLOR_OK);
         if(r->m.alive)
-            snprintf(buf, sizeof(buf), "%d (%lds)", r->m.last_ts, (long)(now - r->m.last_seen));
+            snprintf(buf, sizeof(buf), "%" PRId64 " (%lds)", r->m.last_ts, (long)(now - r->m.last_seen));
         else
-            snprintf(buf, sizeof(buf), "%d idle", r->m.last_ts);
+            snprintf(buf, sizeof(buf), "%" PRId64 " idle", r->m.last_ts);
         if(r->m.alive)
             mu_label(ui, buf);
         else
@@ -159,9 +160,9 @@ static void details_window(mu_Context* ui, systemContext* ctx, const metrics_row
     kv(ui, "51 TMS", "%.3f", p.params51.tmsetting);
     kv(ui, "51 k / alpha", "%.3f / %.3f", p.params51.k, p.params51.alpha);
     kv(ui, "51 k_reset", "%.2f", p.params51.k_reset);
-    if(r->m.ts_trip50) kv(ui, "Last 50 trip ts", "%d", r->m.ts_trip50);
+    if(r->m.ts_trip50) kv(ui, "Last 50 trip ts", "%" PRId64, r->m.ts_trip50);
     else               kv(ui, "Last 50 trip ts", "-");
-    if(r->m.ts_trip51) kv(ui, "Last 51 trip ts", "%d", r->m.ts_trip51);
+    if(r->m.ts_trip51) kv(ui, "Last 51 trip ts", "%" PRId64, r->m.ts_trip51);
     else               kv(ui, "Last 51 trip ts", "-");
     mu_end_window(ui);
 }

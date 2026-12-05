@@ -11,6 +11,7 @@
 #define BUF_SIZE 2048
 #define RECV_TIMEOUT_MS 500     // how often the loop checks ctx->running
 #define REAP_INTERVAL_SEC 1
+#define RECV_BUFFER_BYTES (1 << 20)   // asked for; see open_listen_socket
 
 struct warray {
     int key;

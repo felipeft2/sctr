@@ -5,7 +5,7 @@
 #include "functions.h"
 
 function_params default_params = {
-    .params50 = {.pickup_current = 50},
+    .params50 = {.pickup_current = 50, .dropout_ratio = 0.95},
     .params51 = {
         .pickup_current=10,
         .alpha=0.02,
@@ -17,9 +17,16 @@ function_params default_params = {
 
 bool process_func50(
     current rms,
-    function_params pr
+    function_params pr,
+    bool was_tripped
 ) {
-    return rms >= pr.params50.pickup_current;
+    current pickup = pr.params50.pickup_current;
+    if (rms >= pickup)
+        return true;
+    double ratio = pr.params50.dropout_ratio;
+    if (!(ratio > 0.0 && ratio <= 1.0))
+        ratio = 1.0;                    // unset or bad config: no hysteresis
+    return was_tripped && rms >= ratio * pickup;
 }
 
 bool process_func51(
@@ -84,7 +91,7 @@ void evaluate_overcurrent_protection(
     current rms,
     timestamp now
 ) {
-    st->tripped50 = process_func50(rms, st->params);
+    st->tripped50 = process_func50(rms, st->params, st->tripped50);
 
     if (!st->initialized) {
         st->last_ts = now;
@@ -92,10 +99,16 @@ void evaluate_overcurrent_protection(
         return;
     }
 
-    uint32_t dt = (uint32_t)now - (uint32_t)st->last_ts;
+    // The worker drops packets that are not newer, so dt > 0 here; check
+    // anyway so this function is safe on its own.
+    timestamp dt = now - st->last_ts;
     st->last_ts = now;
-    if (dt == 0 || dt > DT_LIM) {
-        // No 51 decision for this sample: don't keep reporting the previous one.
+    if (dt <= 0)
+        return;                         // no new information: keep the state
+    if (dt > DT_LIM) {
+        // The IED was silent for too long to integrate across the gap.
+        // Restart 51 from zero, the same as a respawned worker would.
+        st->acc = 0.0;
         st->tripped51 = false;
         return;
     }
